@@ -1,5 +1,15 @@
 # 更新记录
 
+## v0.10.0（2026-11-29）
+
+- **期刊标签：Ethereal Style 显示的，ReadIN 里也看得到。** 很多人用 Ethereal Style 在 Zotero 里看影响因子、SCI 分区、中科院分区（「期刊标签」那一列），
+  它把这些存在自己那里，不写进「其他」，ReadIN 以前读不到。现在插件交论文信息给 ReadIN 时，顺便问 Ethereal Style 这一列显示的是什么
+  （和它的用户在 Better Notes 模板里用的 `Zotero.ZoteroStyle.api.renderCell(item, "publicationTags")` 一样），原样带过去；ReadIN v0.311 起在书架「文献」列表里期刊名下面显示。
+  - 不要密钥、不联网、不经过我们的服务器：只是问本机的 Ethereal Style。没装它、它出错，就什么都不带，别的照常。
+  - 标签是期刊的，所以按期刊记住（这次 Zotero 打开期间），同一本只问一次；问到空的（它可能还在查）10 分钟后再问；只问有 PDF 的论文。
+- 本机入口的接口版本升到 10：论文的描述里多一个 `journalTags`（字符串数组，最多 8 个）。
+- 测试多七项（用一个假的 Ethereal Style）：原样带过来、去掉垫的空格和空的、它出错时这一篇没有但列表照常、没 PDF 的不问、同一本期刊只问一次、`/readin/item` 也带。
+
 ## v0.9.0（2026-11-28）
 
 - **在 ReadIN 里查到的参考文献，一键加进 Zotero。** ReadIN v0.292 起，读论文时鼠标停在引用上，卡片里点「查一下」，

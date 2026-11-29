@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 9, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 10, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -19,6 +19,7 @@ ReadINYidu.bridge = {
   // /readin/file sends the snapshot's HTML, /readin/annotations answers [] for it (ReadIN's notes go into the "ReadIN 笔记" note);
   // 8 (v0.8.0): /readin/item/update writes a renamed title (and fixed authors or year) back to the Zotero item
   // 9 (v0.9.0): /readin/add adds a paper found from a reference in ReadIN (by DOI, with the CSL ReadIN found) and finds its PDF
+  // 10 (v0.10.0): a paper is described with { journalTags }: the journal tags Ethereal Style already shows in Zotero (IF, SCI Q1, 中科院 1区…)
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -132,7 +133,43 @@ ReadINYidu.bridge = {
       dateModified: Zotero.Date.sqlToISO8601(item.dateModified),
       pdfs: Y.pdfsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename, linkMode: a.attachmentLinkMode })),
       snapshots: Y.snapshotsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })),
+      ...this.styleTags(item),
     };
+  },
+
+  // v0.10.0: journal tags (impact factor, JCR and CAS quartiles) are paid data, looked up with the user's own easyScholar key by
+  // other plugins. Ethereal Style (Zotero.ZoteroStyle) keeps them to itself (not in Extra), so we ask it for what its
+  // "publicationTags" column shows - the same call its users put in Better Notes templates:
+  // Zotero.ZoteroStyle.api.renderCell(item, "publicationTags").childNodes, one node per tag.
+  // Answers { journalTags: ["SCI Q1", "IF 11.9", ...] } or {} (no Ethereal Style, no journal, nothing found, or it threw).
+  // Tags belong to a journal, so they are remembered per journal for this Zotero session; an empty answer (Ethereal Style may
+  // still be looking it up) is asked again after STYLE_RETRY. Only papers with a PDF are asked: ReadIN only lists those.
+  STYLE_RETRY: 10 * 60 * 1000,
+  styleCache: new Map(),
+  styleTags(item) {
+    const api = Zotero.ZoteroStyle?.api;
+    if (typeof api?.renderCell !== "function" || !item.isRegularItem() || !ReadINYidu.pdfsOf(item).length) return {};
+    let journal = "";
+    try {
+      journal = String(item.getField("publicationTitle") || "").trim();
+    } catch {}
+    if (!journal) return {};
+    const saved = this.styleCache.get(journal);
+    if (saved && (saved.tags.length || Date.now() - saved.at < this.STYLE_RETRY)) {
+      return saved.tags.length ? { journalTags: saved.tags } : {};
+    }
+    let tags = [];
+    try {
+      const cell = api.renderCell(item, "publicationTags");
+      if (cell && typeof cell.then !== "function" && cell.childNodes) {
+        tags = Array.from(cell.childNodes, (node) => String(node.textContent || "").replace(/[\s\u3164\u00a0]+/g, " ").trim())
+          .filter(Boolean).map((text) => text.slice(0, 32)).slice(0, 8);
+      }
+    } catch {
+      tags = [];
+    }
+    this.styleCache.set(journal, { tags, at: Date.now() });
+    return tags.length ? { journalTags: tags } : {};
   },
 
   async items(collectionKey, keys) {

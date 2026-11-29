@@ -35,7 +35,7 @@ def main():
 
         print("who may connect")
         status, body = z.call("GET", "/readin/ping")
-        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 9 and body.get("update") is True, body)
+        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 10 and body.get("update") is True, body)
         check("answer allows that page (CORS)", z.last_headers.get("Access-Control-Allow-Origin") == "https://beta.anqapdf.app", z.last_headers)
         for origin in ["https://cn-beta.anqapdf.app", "https://readin.cc"]:
             status, _ = z.call("GET", "/readin/ping", origin=origin)
@@ -108,6 +108,37 @@ def main():
         check("Chinese title and author", chinese["csl"]["author"][0]["family"] == "王" and chinese["csl"]["container-title"] == "城市规划学刊", chinese["csl"])
         status, body = z.call("GET", "/readin/items?collection=NOPE1234")
         check("unknown collection -> 404", status == 404, (status, body))
+
+        print("journal tags from Ethereal Style (v0.10.0)")
+        check("no Ethereal Style: no journalTags", all("journalTags" not in i for i in z.call("GET", "/readin/items")[1]["items"]))
+        # A stand-in for Ethereal Style: its "publicationTags" cell holds one node per tag (padded, like the plugin's own cells).
+        z.eval("""Zotero.__styleCalls = 0;
+          Zotero.ZoteroStyle = { api: { renderCell(item, key) {
+            Zotero.__styleCalls++;
+            if (key !== "publicationTags") throw new Error("wrong column");
+            const doc = Zotero.getMainWindow().document;
+            const box = doc.createElement("span");
+            const journal = item.getField("publicationTitle");
+            if (journal === "Journal of Reading Research") throw new Error("easyScholar is down");
+            const tags = { "城市规划学刊": ["CSSCI", "北大核心"], "Document Studies": ["\u3164 SCI Q1 \u3164", " IF 11.9 ", "中科院 工程技术 1区", ""] }[journal] || [];
+            for (const text of tags) { const tag = doc.createElement("span"); tag.textContent = text; box.append(tag); }
+            return box;
+          } } };
+          Zotero.__readinYidu.bridge.styleCache.clear(); return true;""")
+        by_title = lambda body: {i["title"]: i for i in body["items"]}
+        got = by_title(z.call("GET", "/readin/items")[1])
+        check("tags as Ethereal Style shows them, padding trimmed, empty ones dropped",
+              got["A Twenty-Page Study of Long Documents"].get("journalTags") == ["SCI Q1", "IF 11.9", "中科院 工程技术 1区"], got["A Twenty-Page Study of Long Documents"])
+        check("Chinese journal tags too", got["城市绿地与居民健康的关系"].get("journalTags") == ["CSSCI", "北大核心"], got["城市绿地与居民健康的关系"])
+        check("Ethereal Style throwing: that paper just has none, the list still works",
+              "journalTags" not in got["Notes on Reading: How Annotation Shapes Memory"] and len(got) == 5, got["Notes on Reading: How Annotation Shapes Memory"])
+        check("paper without a PDF is not asked", "journalTags" not in got["A Paper Without Its PDF"], got["A Paper Without Its PDF"])
+        calls = z.eval("return Zotero.__styleCalls")
+        z.call("GET", "/readin/items")
+        check("asked once per journal: listing again asks nothing new", z.eval("return Zotero.__styleCalls") == calls, (calls, z.eval("return Zotero.__styleCalls")))
+        status, body = z.call("GET", "/readin/item?key=" + seeded["A Twenty-Page Study of Long Documents"]["item"])
+        check("/readin/item carries them as well", body["item"].get("journalTags") == ["SCI Q1", "IF 11.9", "中科院 工程技术 1区"], body["item"])
+        z.eval("delete Zotero.ZoteroStyle; delete Zotero.__styleCalls; Zotero.__readinYidu.bridge.styleCache.clear(); return true;")
 
         status, body = z.call("GET", "/readin/item?key=" + notes["pdf"])
         check("item by PDF key -> parent paper + that PDF", body["item"]["key"] == notes["item"] and body["pdf"]["key"] == notes["pdf"], body)
@@ -253,7 +284,7 @@ def main():
 
         print("notes with live citations (v0.5.0)")
         status, body = z.call("GET", "/readin/ping")
-        check("api 9 (v0.9.0 add papers from ReadIN; v0.8.0 rename papers)", body.get("api") == 9, body)
+        check("api 10 (v0.10.0 journal tags from Ethereal Style; v0.9.0 add papers)", body.get("api") == 10, body)
         # a ReadIN highlight with the page number printed on the paper
         status, body = z.call("POST", "/readin/annotations/save", {
             "attachmentKey": notes["pdf"],
