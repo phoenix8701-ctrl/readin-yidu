@@ -155,7 +155,9 @@ ReadINYidu = {
   // Open a ReadIN page in the browser ReadIN last said it is set up in; if that fails (or we don't know yet), the default
   // browser as before. Returns "edge", "chrome", … or "default" (the tests look at lastLaunch).
   async launch(url) {
-    const name = this.pref("browser", "");
+    let name = this.pref("browser", "");
+    // v0.11.0: not known yet (ReadIN hasn't said where it's set up) → on a Mac whose default browser is Safari, try Chrome first
+    if (!name) name = await this.firstBrowser().catch(() => "");
     let how = "default";
     if (this.BROWSERS[name]) {
       try {
@@ -167,6 +169,42 @@ ReadINYidu = {
     if (how === "default") Zotero.launchURL(url);
     this.lastLaunch = { how, url };
     return how;
+  },
+
+  // v0.11.0 (ReadIN requirement 455): Safari on a Mac can't reach Zotero (it blocks a web page from talking to this computer)
+  // and keeps notes only inside the browser, so ReadIN works best in Chrome. The first time — before ReadIN has told us which
+  // browser it's set up in — a Mac whose default browser is Safari opens Chrome instead, if Chrome is installed (if not, `open -b`
+  // fails and launch() falls back to the default browser). A Mac whose default is Edge, Firefox, Arc…, and every Windows computer
+  // (Edge users stay in Edge) keep the default browser. Once ReadIN reports the browser it's set up in, that one always wins.
+  async firstBrowser() {
+    if (!Zotero.isMac) return "";
+    const id = await this.macDefaultBrowser().catch(() => "");
+    return id === "com.apple.safari" ? "chrome" : "";
+  },
+
+  // The Mac's default browser for https links, as a lower-case bundle id ("com.apple.safari", "com.google.chrome"…); "" if unsure.
+  // macOS keeps it in LaunchServices' list of handlers; no entry for https means it was never changed, i.e. Safari.
+  async macDefaultBrowser() {
+    const home = Services.dirsvc.get("Home", Components.interfaces.nsIFile).path;
+    const plist = PathUtils.join(home, "Library", "Preferences", "com.apple.LaunchServices", "com.apple.launchservices.secure.plist");
+    if (!(await IOUtils.exists(plist))) return "com.apple.safari";
+    const out = PathUtils.join(PathUtils.tempDir, `readin-yidu-handlers-${Date.now()}.xml`);
+    try {
+      await Zotero.Utilities.Internal.exec("/usr/bin/plutil", ["-convert", "xml1", "-o", out, plist]);
+      const xml = await IOUtils.readUTF8(out);
+      // Keys in a plist dict are sorted, so a handler's own LSHandlerRoleAll is the last one before its LSHandlerURLScheme
+      // (an LSHandlerPreferredVersions dict before it has an LSHandlerRoleAll too, holding a version number like "7922.138")
+      for (const block of xml.split("<dict>")) {
+        const at = block.search(/<key>LSHandlerURLScheme<\/key>\s*<string>https<\/string>/i);
+        if (at < 0) continue;
+        const roles = [...block.slice(0, at).matchAll(/<key>LSHandlerRoleAll<\/key>\s*<string>([^<]+)<\/string>/gi)];
+        const id = roles.length ? roles[roles.length - 1][1].trim().toLowerCase() : "";
+        if (/^[a-z][\w-]*(\.[\w-]+)+$/.test(id)) return id;
+      }
+      return "com.apple.safari";
+    } finally {
+      IOUtils.remove(out, { ignoreAbsent: true }).catch(() => {});
+    }
   },
 
   async launchIn(name, url) {

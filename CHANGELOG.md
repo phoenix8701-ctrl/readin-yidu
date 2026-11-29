@@ -1,5 +1,14 @@
 # 更新记录
 
+## v0.11.0（2026-11-30）
+
+- **第一次「在 ReadIN 打开」：Mac 上默认浏览器是 Safari 的，改用 Chrome 打开。** Mac 上的 Safari 不让网页连本机的 Zotero，笔记也只能存在浏览器里，
+  ReadIN 在 Chrome 里最好用（ReadIN 需求表 455）。只在插件还不知道 ReadIN 配在哪个浏览器时这样做；没装 Chrome 就照旧用 Safari。
+  - Mac 上默认浏览器是 Edge、Firefox、Arc……的，照旧用默认浏览器；Windows 一律照旧（用 Edge 的还是 Edge）。
+  - ReadIN 告诉过插件它配在哪个浏览器（v0.4.0 起的老办法），就一直用那个，包括特意在 Safari 里用的。
+  - 默认浏览器从 macOS 的 LaunchServices 设置里读（`plutil` 转一下再找 https 的那一项；没有这一项就是没改过，也就是 Safari）。读不出来就照旧。
+- 测试多七项：Mac 默认 Safari 时用 Chrome、没装 Chrome 照旧、默认 Edge 照旧、读不出默认浏览器照旧、Windows 照旧、特意配在 Safari 的还是 Safari、真读一次这台 Mac 的默认浏览器。
+
 ## v0.10.0（2026-11-29）
 
 - **期刊标签：Ethereal Style 显示的，ReadIN 里也看得到。** 很多人用 Ethereal Style 在 Zotero 里看影响因子、SCI 分区、中科院分区（「期刊标签」那一列），
