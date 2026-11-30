@@ -423,6 +423,16 @@ def main():
         original_ok = z.eval(f'return !Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{notes["pdf"]}").deleted')
         check("save again replacing the earlier one: old one in the trash, the original PDF untouched (not ours)", status == 200 and body.get("trashed") == 1
               and sorted(i["key"] for i in listed["items"]) == sorted(newer) and original_ok, (body, listed, original_ok))
+        # v0.11.1: Zotero sorts attachments by title, so "Notes（中文译文）" could come before the paper's own PDF; the paper's PDF comes first
+        status, info = z.call("GET", f"/readin/item?key={notes['item']}")
+        pdfs = info.get("item", {}).get("pdfs", []) if status == 200 else []
+        check("a paper with translations: Open in ReadIN gets the paper's own PDF, translations listed last and marked",
+              status == 200 and info["pdf"]["key"] == notes["pdf"] and pdfs and pdfs[0]["key"] == notes["pdf"] and "translation" not in pdfs[0]
+              and sorted(p["key"] for p in pdfs[1:]) == sorted(newer) and all(p.get("translation") is True for p in pdfs[1:]), info)
+        readable = z.eval(f'const it = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{notes["item"]}"); return Zotero.__readinYidu.readable(it).key')
+        check("right-click Open in ReadIN on the paper opens its own PDF", readable == notes["pdf"], readable)
+        status, info = z.call("GET", f"/readin/item?key={newer[0] if newer else ''}")
+        check("asking for a translated PDF itself still opens that one", status == 200 and info["pdf"]["key"] == (newer[0] if newer else ""), info)
         status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "files": [{"name": "x.pdf", "base64url": base64.urlsafe_b64encode(b"hello world").decode()}]})
         check("refuse something that is not a PDF", status == 400, (status, body))
         status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "files": []})

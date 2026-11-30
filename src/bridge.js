@@ -131,7 +131,8 @@ ReadINYidu.bridge = {
       csl: Zotero.Utilities.Item.itemToCSLJSON(item),
       collections: item.getCollections().map((id) => Zotero.Collections.get(id).key),
       dateModified: Zotero.Date.sqlToISO8601(item.dateModified),
-      pdfs: Y.pdfsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename, linkMode: a.attachmentLinkMode })),
+      // translation: a translated PDF ReadIN saved back (v0.11.1; listed after the paper's own PDFs)
+      pdfs: Y.pdfsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename, linkMode: a.attachmentLinkMode, ...(Y.isTranslation(a) ? { translation: true } : {}) })),
       snapshots: Y.snapshotsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })),
       ...this.styleTags(item),
     };

@@ -24,6 +24,7 @@ ReadINYidu = {
 
   // Words Zotero shows (the right-click menu, the reader button's tooltip), in Zotero's own language.
   // v0.8.1: Traditional Chinese (Taiwan wording) and Japanese too; ReadIN v0.274 has interfaces in both and names the menu the same way.
+  TRANSLATION_TAG: "ReadIN 译文", // the tag on translated PDFs ReadIN saves back (same as ReadINBridge.TAG)
   STRINGS: {
     open: { zh: "在 ReadIN 打开", tw: "在 ReadIN 中開啟", ja: "ReadIN で開く", en: "Open in ReadIN" },
   },
@@ -126,10 +127,17 @@ ReadINYidu = {
     return item.isAttachment() && item.attachmentContentType === "application/pdf";
   },
 
+  // v0.11.1: translated PDFs ReadIN saved back (tagged "ReadIN 译文") come after the paper's own PDFs. Zotero sorts attachments by
+  // title, so "BERT …（中文译文）" was listed before "Full Text PDF" and Open in ReadIN opened the translation (its "original" is Chinese).
+  isTranslation(item) {
+    return item.hasTag(this.TRANSLATION_TAG);
+  },
+
   pdfsOf(item) {
     if (this.isPDF(item)) return [item];
     if (!item.isRegularItem()) return [];
-    return Zotero.Items.get(item.getAttachments()).filter((a) => !a.deleted && this.isPDF(a));
+    const pdfs = Zotero.Items.get(item.getAttachments()).filter((a) => !a.deleted && this.isPDF(a));
+    return [...pdfs.filter((a) => !this.isTranslation(a)), ...pdfs.filter((a) => this.isTranslation(a))];
   },
 
   // v0.7.0: web snapshots (a saved web page, text/html, stored in Zotero; not a plain link to a URL)

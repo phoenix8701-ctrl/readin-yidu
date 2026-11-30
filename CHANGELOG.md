@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.11.1 · 2026-11-30 · Open in ReadIN opens the paper's own PDF, not a translation ReadIN saved back
+
+Zotero sorts a paper's attachments by title, so a translated PDF ReadIN saved back ("BERT …（中文译文）", tagged "ReadIN 译文") could be
+listed before the paper's own PDF ("Full Text PDF"). Right-click Open in ReadIN on the paper, and ReadIN's Zotero shelf, then opened the
+translation, and ReadIN's Original view showed Chinese (that file is Chinese). Translated PDFs now come after the paper's own PDFs, and
+/readin/items and /readin/item mark them with `translation: true`. Opening a translated PDF itself (selecting it and Open in ReadIN) still
+opens that one. Test: dev/test_bridge.py.
+
 ## v0.11.0（2026-11-30）
 
 - **第一次「在 ReadIN 打开」：Mac 上默认浏览器是 Safari 的，改用 Chrome 打开。** Mac 上的 Safari 不让网页连本机的 Zotero，笔记也只能存在浏览器里，
