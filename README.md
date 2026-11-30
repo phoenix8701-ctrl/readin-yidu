@@ -1,5 +1,7 @@
 # ReadIN 译读
 
+[![Zotero Plugins grade](https://zoteroplugins.org/badge/readin-yidu.svg)](https://zoteroplugins.org/p/readin-yidu)
+
 **English:** ReadIN for Zotero — read your Zotero papers in ReadIN (side-by-side translation, AI that explains the paper), and your highlights and notes come back to Zotero. [Read in English ↓](#english)
 
 在 Zotero 里点一下，用 ReadIN 读论文：整页中英对照、AI 讲清这篇说了什么；读完的高亮和笔记自动回到 Zotero。
