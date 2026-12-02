@@ -4,6 +4,8 @@
 
 **English:** ReadIN for Zotero — read your Zotero papers in ReadIN (side-by-side translation, AI that explains the paper), and your highlights and notes come back to Zotero. [Read in English ↓](#english)
 
+**日本語：** Zotero の英語論文を ReadIN で全文翻訳・対訳表示。[日本語の説明 ↓](#日本語)　**한국어:** Zotero의 영어 논문을 ReadIN에서 번역·대역으로 읽기. [한국어 설명 ↓](#한국어)
+
 在 Zotero 里点一下，用 ReadIN 读论文：整页中英对照、AI 讲清这篇说了什么；读完的高亮和笔记自动回到 Zotero。
 
 > **内测中，点这个链接就能用 AI**：[领内测资格](https://beta.anqapdf.app/#ref=cze3sewgik)。不用注册、不用填东西，打开 ReadIN 就自动配好（每月名额有限，领完了下个月再来）。
@@ -34,7 +36,7 @@
 
 **装好以后，两种方法都能打开一篇论文：**
 
-- 在文库里**右键**一篇论文，选「在 ReadIN 打开」（繁体中文的 Zotero 里叫「在 ReadIN 中開啟」，日语的叫「ReadIN で開く」，英文的叫「Open in ReadIN」）；
+- 在文库里**右键**一篇论文，选「在 ReadIN 打开」（繁体中文的 Zotero 里叫「在 ReadIN 中開啟」，日语的叫「ReadIN で開く」，韩语的叫「ReadIN에서 열기」，英文的叫「Open in ReadIN」）；
 - 已经在 Zotero 里看这篇论文了？直接点顶栏右边的「**ReadIN**」。
 
 **网页快照也行（插件 0.7 起）：** 没有 PDF、只存了网页快照的条目（比如用浏览器扩展翻好再存进 Zotero 的网页），一样右键「在 ReadIN 打开」，或者打开快照点顶栏的「ReadIN」。ReadIN 把它整理成干净的正文，左边是大纲，扩展翻好的中文照样显示；高亮和想法写进这篇下面的「ReadIN 笔记」。
@@ -87,13 +89,45 @@ ReadIN 里左下角的「吐槽一下」也能直接写给我，我在后台看�
 2. Open Zotero, choose Tools → Plugins from the menu, and drag the file into the window. When "ReadIN 译读" shows up in the list, it's installed. If it won't drop (you see a 🚫), click the gear ⚙ at the top right of that window, choose Install Plugin From File…, and pick the file you downloaded.
 3. In Chrome or Edge, [open ReadIN with AI ready](https://beta.anqapdf.app/#ref=cze3sewgik). Click "Connect Zotero" at the top; when Chrome asks about your local network, click Allow. Safari on the Mac can't connect to Zotero (it doesn't let websites reach Zotero on your computer), so please use Chrome or Edge.
 
-Then open a paper either way: right-click it in your library and choose "Open in ReadIN" (「ReadIN で開く」 in Japanese Zotero, 「在 ReadIN 中開啟」 in Traditional Chinese), or, if you're already reading it in Zotero, click "ReadIN" at the right of the toolbar. Web snapshots work too (plugin 0.7+): items with only a saved web page open in ReadIN as clean text with an outline; highlights and thoughts go into the item's "ReadIN 笔记" note. Renaming a paper in ReadIN (plugin 0.8+: the ✎ next to its title in Library › Papers) renames it in Zotero too. In mainland China, use the [China version](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero) (AI by DeepSeek) and [download the plugin here](https://cn-beta.anqapdf.app/yidu/readin-yidu.xpi).
+Then open a paper either way: right-click it in your library and choose "Open in ReadIN" (「ReadIN で開く」 in Japanese Zotero, 「ReadIN에서 열기」 in Korean, 「在 ReadIN 中開啟」 in Traditional Chinese), or, if you're already reading it in Zotero, click "ReadIN" at the right of the toolbar. Web snapshots work too (plugin 0.7+): items with only a saved web page open in ReadIN as clean text with an outline; highlights and thoughts go into the item's "ReadIN 笔记" note. Renaming a paper in ReadIN (plugin 0.8+: the ✎ next to its title in Library › Papers) renames it in Zotero too. In mainland China, use the [China version](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero) (AI by DeepSeek) and [download the plugin here](https://cn-beta.anqapdf.app/yidu/readin-yidu.xpi).
 
 **Contact**: Phoenix@anqalabs.org, or "Feedback" at the bottom left of ReadIN.
 
 **Privacy**: the plugin makes no internet requests. It answers only ReadIN's own pages on your computer. Open source (AGPL-3.0), no obfuscation, no tracking.
 
 > This plugin is not affiliated with or endorsed by Zotero. Zotero is a registered trademark of the Corporation for Digital Scholarship.
+
+---
+
+## 日本語
+
+**Zotero の英語論文を ReadIN で読む：論文をまるごと翻訳して原文と左右に並べる対訳表示、AI による論文の要点と質問への回答、ハイライトとメモは Zotero に自動で戻ります。**
+
+- **全文翻訳・対訳**：一文ずつ選ぶ必要はありません。ページ全体を翻訳し、図・表・数式は元の位置のまま。訳文でハイライトすると原文の同じ文にもハイライトが付きます。
+- **論文の要点**：AI が論文の問い・方法・結論をまとめ、ページ番号から原文の該当箇所へ移動できます。
+- **AI に質問**：わからない文を選んでそのまま質問。用語の説明、長い文の分解、段落の役割もわかります。
+- **API キーは不要**：設定なしで使えます。
+- **文献は Zotero のまま**：ReadIN で付けたハイライトとメモは Zotero の注釈になり、AI のまとめは子ノートとして保存されます。翻訳した論文は対訳 PDF として添付ファイルに保存できます。
+
+**3 ステップで導入**：[プラグインをダウンロード](https://readin.cc/yidu/readin-yidu.xpi) → Zotero の「ツール → プラグイン」にファイルをドラッグ → Chrome か Edge で [ReadIN を開く](https://beta.anqapdf.app/#lang=ja) →「Zotero に接続」。ライブラリで論文を右クリックして「ReadIN で開く」を選ぶか、Zotero で論文を開いているときはツールバーの「ReadIN」をクリックします。
+
+キーワード：翻訳、対訳、英語論文、論文翻訳、全文翻訳、PDF 翻訳、論文の要約、AI リーダー
+
+---
+
+## 한국어
+
+**Zotero의 영어 논문을 ReadIN에서 읽기: 논문 전체를 번역해 원문과 나란히 보는 대역 보기, AI 핵심 요약과 질문, 하이라이트와 메모는 Zotero로 자동 저장.**
+
+- **전체 번역·대역**: 문장을 하나씩 선택할 필요 없이 페이지 전체를 번역해요. 그림·표·수식은 제자리에 그대로. 번역문에 하이라이트하면 원문의 같은 문장에도 표시돼요.
+- **핵심 요약**: AI가 연구 질문·방법·결론을 정리하고, 쪽 번호를 누르면 원문으로 이동해요.
+- **AI에게 질문**: 이해가 안 되는 문장을 선택해 바로 질문하세요. 용어 설명, 긴 문장 분석, 문단의 역할까지.
+- **API 키 필요 없음**: 설정 없이 바로 써요.
+- **문헌은 Zotero 그대로**: ReadIN에서 남긴 하이라이트와 메모는 Zotero 주석이 되고, AI 정리는 하위 노트로 저장돼요. 번역한 논문은 대역 PDF로 첨부할 수 있어요.
+
+**3단계 설치**: [플러그인 다운로드](https://readin.cc/yidu/readin-yidu.xpi) → Zotero ‘도구 → 플러그인’ 창에 파일 끌어다 놓기 → Chrome이나 Edge에서 [ReadIN 열기](https://beta.anqapdf.app/#lang=ko) → ‘Zotero 연결’. 라이브러리에서 논문을 우클릭해 ‘ReadIN에서 열기’를 고르거나, Zotero에서 논문을 보고 있다면 툴바의 ‘ReadIN’을 누르세요.
+
+키워드: 번역, 논문 번역, 대역, 영어 논문, PDF 번역, 논문 요약, AI 리더
 
 ---
 

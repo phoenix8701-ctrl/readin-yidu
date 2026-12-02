@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.12.1 · 2026-12-02 · Korean right-click menu; Japanese and Korean keywords in the description
+
+- The right-click menu and the reader toolbar button follow Zotero's language in Korean too: 「ReadIN에서 열기」 (before, Korean Zotero
+  showed "Open in ReadIN"). ReadIN v0.501 has a Korean interface and names it the same way.
+- The plugin's description (what Zotero's add-on list and the Add-on Market show) is in English, Chinese, Japanese and Korean, so people
+  searching 翻訳 / 対訳 / 英語論文 or 번역 / 논문 / 대역 find it. The README has short Japanese and Korean sections.
+- Nothing else changed: same local API (11), no new permissions.
+
 ## 0.12.0 · 2026-12-02 · Drawings made with ReadIN's pen go back to Zotero as ink annotations
 
 ReadIN v0.485 adds a pen to literature mode (ReadIN requirement 590: a mainland Zotero user wanted to circle the important nodes on a
