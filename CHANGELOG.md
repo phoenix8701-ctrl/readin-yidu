@@ -2,7 +2,7 @@
 
 ## 0.12.0 · 2026-12-02 · Drawings made with ReadIN's pen go back to Zotero as ink annotations
 
-ReadIN v0.484 adds a pen to literature mode (ReadIN requirement 590: a mainland Zotero user wanted to circle the important nodes on a
+ReadIN v0.485 adds a pen to literature mode (ReadIN requirement 590: a mainland Zotero user wanted to circle the important nodes on a
 figure, not just mark text). A drawing made on a paper opened from Zotero is now saved in Zotero as a real ink annotation, so it shows
 in Zotero's PDF reader and annotation sidebar like one drawn there; a thought written on it becomes its comment, and its color and tags
 come along. Changing the color or comment in Zotero, or erasing strokes with Zotero's eraser, comes back to ReadIN next time.
