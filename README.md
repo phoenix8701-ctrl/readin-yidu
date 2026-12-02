@@ -9,7 +9,7 @@
 在 Zotero 里点一下，用 ReadIN 读论文：整页中英对照、AI 讲清这篇说了什么；读完的高亮和笔记自动回到 Zotero。
 
 > **内测中，点这个链接就能用 AI**：[领内测资格](https://beta.anqapdf.app/#ref=cze3sewgik)。不用注册、不用填东西，打开 ReadIN 就自动配好（每月名额有限，领完了下个月再来）。
-> **在中国大陆？** 用大陆版：[领大陆版内测资格](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero)（AI 用 DeepSeek，在大陆能直接用）。
+> **在中国大陆？** 用大陆版：[领大陆版内测资格](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero)（AI 在大陆能直接用）。
 > 读论文、高亮、笔记回到 Zotero 不用领也能用。
 
 ![演示：Zotero 里打开 → 整页中英对照 → 在译文上划线，原文跟着划 →「我不想读」→ 高亮回到 Zotero](docs/demo.gif)
@@ -18,7 +18,7 @@
 
 - **整页中英对照**：不用一句一句选。整页翻好，原文和译文对着读；在译文上划一句，原文里对应的那句也一起划上。
 - **「我不想读，告诉我说了啥」**：一句话让 AI 讲清这篇论文说了什么，摘出关键观点，点一下跳回原文那一句。
-- **不用自己弄 API 密钥**：不用去申请 OpenAI、Claude 的密钥，也不用填设置。内测期间点上面的链接就行，正式版登录就能用。
+- **不用自己弄 API 密钥**：不用自己去申请 AI 的 API 密钥，也不用填设置。内测期间点上面的链接就行，正式版登录就能用。
 - **导出思维导图**：AI 把你的高亮和想法整理成一张思维导图，能折叠、能「遮住回想」，发给别人双击就能打开。
 - **随时问 AI**：选中任何一句都能问，讲术语、拆长句、问这一段在全文里起什么作用。ReadIN 在电脑和 iPad 上都能用。
 - **文献不搬家**：Zotero 照旧管文献和引用。在 ReadIN 画的高亮、写的想法变成 Zotero 自己的批注；AI 整理的笔记存成论文下面的一条笔记。
@@ -49,7 +49,7 @@
 
 - **两边都要开着**：ReadIN 和 Zotero 在你自己的电脑上直接连，不经过网络，所以要同时开着、在同一台电脑上。Zotero 里新画的高亮、框选（框公式、图表的方框）、便签、文本框、手绘，下次在 ReadIN 打开这篇时带过来（框选、便签、文本框在 ReadIN 里改了也会存回 Zotero，插件 0.6 起）。
 - **用哪个浏览器打开**：插件会记住你平时用 ReadIN 的浏览器（在那里配好了 ReadIN、连过 Zotero 的那个），「在 ReadIN 打开」就用它打开，不是电脑的默认浏览器（0.4 起；Windows、Mac 上的 Edge、Chrome、Firefox、Safari 等）。还没记住、或者打不开那个浏览器时，用电脑的默认浏览器。
-- **支持**：Zotero 9、10；电脑上的 Chrome 或 Edge（Safari 用不了）。国际版的 AI 用 Claude，大陆版用 DeepSeek；在中国大陆请用大陆版（插件在大陆的时区会默认打开大陆版）。
+- **支持**：Zotero 9、10；电脑上的 Chrome 或 Edge（Safari 用不了）。国际版的 AI 在中国大陆、香港、澳门用不了，在这些地方请用大陆版（插件在大陆的时区会默认打开大陆版）。
 - **更新**：插件会自己更新：Zotero 每次打开时看一下有没有新版，有就装好，不用重启。想马上更新：Zotero 里「工具 → 插件」，点右上角的齿轮 →「检查更新」。ReadIN 发现插件太旧时，也会提醒你、能直接点「现在更新」（0.3 起）。
 - **隐私**：插件只回答 ReadIN 自己的网页，别的网站一律拒绝。它唯一连互联网的是检查新版：Zotero 打开时去 readin.cc 看一下有没有新版插件（和 Zotero 平时检查插件更新一样，不带你的文献和笔记）。代码开源、不混淆、没有统计。用 AI 功能时，你要翻译或提问的文字会经过 ReadIN 的服务发给 AI。
 - **收费**：插件免费。ReadIN 正式版有免费额度，用得多可以升级。
@@ -77,7 +77,7 @@ ReadIN 里左下角的「吐槽一下」也能直接写给我，我在后台看�
 
 - **Full-page side-by-side translation**: no selecting sentence by sentence. Highlight a sentence in the translation and the matching sentence in the original is highlighted too.
 - **"I don't want to read it, tell me what it says"**: AI explains the paper and pulls out key points; click one to jump to the sentence.
-- **No API keys to set up**: no OpenAI or Claude keys, no settings. Use the link above during the beta; sign in once it launches.
+- **No API keys to set up**: no AI API keys to get, no settings. Use the link above during the beta; sign in once it launches.
 - **Mind map export**: AI turns your highlights and thoughts into a foldable mind map you can share.
 - **Ask AI anywhere**: select any sentence and ask. ReadIN works on desktop and iPad.
 - **Your library stays in Zotero**: highlights and notes become native Zotero annotations and a child note.
@@ -89,7 +89,7 @@ ReadIN 里左下角的「吐槽一下」也能直接写给我，我在后台看�
 2. Open Zotero, choose Tools → Plugins from the menu, and drag the file into the window. When "ReadIN 译读" shows up in the list, it's installed. If it won't drop (you see a 🚫), click the gear ⚙ at the top right of that window, choose Install Plugin From File…, and pick the file you downloaded.
 3. In Chrome or Edge, [open ReadIN with AI ready](https://beta.anqapdf.app/#ref=cze3sewgik). Click "Connect Zotero" at the top; when Chrome asks about your local network, click Allow. Safari on the Mac can't connect to Zotero (it doesn't let websites reach Zotero on your computer), so please use Chrome or Edge.
 
-Then open a paper either way: right-click it in your library and choose "Open in ReadIN" (「ReadIN で開く」 in Japanese Zotero, 「ReadIN에서 열기」 in Korean, 「在 ReadIN 中開啟」 in Traditional Chinese), or, if you're already reading it in Zotero, click "ReadIN" at the right of the toolbar. Web snapshots work too (plugin 0.7+): items with only a saved web page open in ReadIN as clean text with an outline; highlights and thoughts go into the item's "ReadIN 笔记" note. Renaming a paper in ReadIN (plugin 0.8+: the ✎ next to its title in Library › Papers) renames it in Zotero too. In mainland China, use the [China version](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero) (AI by DeepSeek) and [download the plugin here](https://cn-beta.anqapdf.app/yidu/readin-yidu.xpi).
+Then open a paper either way: right-click it in your library and choose "Open in ReadIN" (「ReadIN で開く」 in Japanese Zotero, 「ReadIN에서 열기」 in Korean, 「在 ReadIN 中開啟」 in Traditional Chinese), or, if you're already reading it in Zotero, click "ReadIN" at the right of the toolbar. Web snapshots work too (plugin 0.7+): items with only a saved web page open in ReadIN as clean text with an outline; highlights and thoughts go into the item's "ReadIN 笔记" note. Renaming a paper in ReadIN (plugin 0.8+: the ✎ next to its title in Library › Papers) renames it in Zotero too. In mainland China, use the [China version](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero) (its AI works in mainland China) and [download the plugin here](https://cn-beta.anqapdf.app/yidu/readin-yidu.xpi).
 
 **Contact**: Phoenix@anqalabs.org, or "Feedback" at the bottom left of ReadIN.
 
