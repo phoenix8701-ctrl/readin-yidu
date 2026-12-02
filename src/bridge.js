@@ -30,14 +30,18 @@ ReadINYidu.bridge = {
 
     get("/readin/ping", () => ({
       ok: true, plugin: "readin-yidu", version: Y.version, api: this.API, zotero: Zotero.version, site: Y.site(),
-      menu: Boolean(Y.ui.menuID), update: true, browser: Y.pref("browser", ""),
+      menu: Boolean(Y.ui.menuID), update: true, browser: Y.pref("browser", ""), home: true,
     }));
     // ReadIN says hello when it connects, so "Open in ReadIN" opens the same ReadIN (international or mainland).
     // v0.4.0: and in the same browser. ReadIN sends { browser, ready }: ready is true only when ReadIN is set up in that browser
     // (its own AI access or an account), so a browser Zotero merely opened once doesn't take over. A set-up browser
     // we can't open by name ("other") means: use the default browser.
+    // v0.11.2 (ping says home: true): ReadIN also says { home }. When it moves to its new address, a person who lands on the new,
+    // still empty page must not make "Open in ReadIN" go there from now on (their books and notes are still at the old address).
+    // So home: false leaves the remembered site alone; ReadIN says home: true once that page holds their things. Older ReadIN
+    // pages don't send home: they keep the old rule (the page that says hello is the one to open).
     post("/readin/hello", (body, req) => {
-      if (/^https:\/\//.test(req.headers.origin)) Y.setPref("site", req.headers.origin);
+      if (/^https:\/\//.test(req.headers.origin) && !(body && body.home === false)) Y.setPref("site", req.headers.origin);
       if (body && body.ready === true && typeof body.browser === "string") {
         Y.setPref("browser", Y.BROWSERS[body.browser] ? body.browser : "default");
       }

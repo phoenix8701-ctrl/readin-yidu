@@ -12,6 +12,9 @@ ReadINYidu = {
   ORIGINS: [
     "https://beta.anqapdf.app",
     "https://cn-beta.anqapdf.app",
+    // v0.11.2: ReadIN's new addresses (they open on launch day; the old ones above stay forever)
+    "https://app.readin.cc",
+    "https://cnapp.readin.cc",
     "https://anqapdf.app",
     "https://readin.cc",
     "https://www.readin.cc",
