@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 10, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 11, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -20,6 +20,7 @@ ReadINYidu.bridge = {
   // 8 (v0.8.0): /readin/item/update writes a renamed title (and fixed authors or year) back to the Zotero item
   // 9 (v0.9.0): /readin/add adds a paper found from a reference in ReadIN (by DOI, with the CSL ReadIN found) and finds its PDF
   // 10 (v0.10.0): a paper is described with { journalTags }: the journal tags Ethereal Style already shows in Zotero (IF, SCI Q1, 中科院 1区…)
+  // 11 (v0.12.0): /readin/annotations/save takes ink (a drawing made with ReadIN's pen: { paths, width }, PDF points)
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -333,14 +334,23 @@ ReadINYidu.bridge = {
     const Y = ReadINYidu;
     const att = Y.item(attachmentKey);
     if (!Y.isPDF(att)) throw this.bad("not a PDF attachment");
-    // v0.6.0: image (a box drawn around a formula or a figure) and text (words typed on the page) too. Ink stays read-only.
-    if (!a || !["highlight", "underline", "note", "image", "text"].includes(a.type)) throw this.bad("type must be highlight, underline, note, image or text");
+    // v0.6.0: image (a box drawn around a formula or a figure) and text (words typed on the page) too.
+    // v0.12.0: ink too (drawn with ReadIN's pen, e.g. circling a node on a figure): paths are [[x1, y1, x2, y2, ...], ...] in PDF points.
+    if (!a || !["highlight", "underline", "note", "image", "text", "ink"].includes(a.type)) throw this.bad("type must be highlight, underline, note, image, text or ink");
     const pageIndex = Number(a.pageIndex);
     if (!Number.isInteger(pageIndex) || pageIndex < 0) throw this.bad("bad pageIndex");
+    const ink = a.type === "ink";
     const rects = a.rects;
-    if (!Array.isArray(rects) || !rects.length || !rects.every((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite))) {
+    if (!ink && (!Array.isArray(rects) || !rects.length || !rects.every((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)))) {
       throw this.bad("rects must be [[x1, y1, x2, y2], ...]");
     }
+    const paths = ink ? a.paths : null;
+    if (ink && (!Array.isArray(paths) || !paths.length || paths.length > 500
+      || !paths.every((p) => Array.isArray(p) && p.length >= 4 && p.length % 2 === 0 && p.length <= 20000 && p.every(Number.isFinite)))) {
+      throw this.bad("paths must be [[x1, y1, x2, y2, ...], ...]");
+    }
+    const width = ink ? Number(a.width) : 0;
+    if (ink && !(width > 0 && width < 100)) throw this.bad("bad width");
     let existing = null;
     if (a.key) {
       try {
@@ -376,7 +386,9 @@ ReadINYidu.bridge = {
       sortIndex: this.sortIndex(pageIndex, a.offset, a.top),
       position: a.type === "text"
         ? { pageIndex, rects, fontSize: Number(a.fontSize) > 0 ? Number(a.fontSize) : 14, rotation: Number(a.rotation) || 0 }
-        : { pageIndex, rects },
+        : ink
+          ? { pageIndex, width, paths }
+          : { pageIndex, rects },
       tags,
     });
     return { key: item.key, dateModified: Zotero.Date.sqlToISO8601(item.dateModified) };

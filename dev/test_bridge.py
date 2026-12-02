@@ -35,7 +35,7 @@ def main():
 
         print("who may connect")
         status, body = z.call("GET", "/readin/ping")
-        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 10 and body.get("update") is True, body)
+        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 11 and body.get("update") is True, body)
         check("answer allows that page (CORS)", z.last_headers.get("Access-Control-Allow-Origin") == "https://beta.anqapdf.app", z.last_headers)
         for origin in ["https://cn-beta.anqapdf.app", "https://readin.cc"]:
             status, _ = z.call("GET", "/readin/ping", origin=origin)
@@ -245,10 +245,29 @@ def main():
         status, body = z.call("GET", "/readin/annotations?key=" + notes["pdf"])
         t = next((x for x in body["annotations"] if x["type"] == "text"), None)
         check("text annotation read back with font size", t and t["comment"] == "页边写的字" and t["position"].get("fontSize") == 12, t)
-        status, body = z.call("POST", "/readin/annotations/delete", {"attachmentKey": notes["pdf"], "keys": [box_key, (t or {}).get("key", "")]})
-        check("delete box and text annotation", len(body.get("trashed", [])) == 2, body)
+        # v0.12.0: ink drawn with ReadIN's pen (circling a node on a figure)
+        circle = [[200, 400, 230, 430, 260, 400, 230, 370, 205, 395], [270, 380, 300, 360]]
+        status, body = z.call("POST", "/readin/annotations/save", {
+            "attachmentKey": notes["pdf"],
+            "annotation": {"type": "ink", "comment": "这个节点", "color": "#ff6666", "pageIndex": 0, "paths": circle, "width": 2.5, "rects": [[195, 355, 305, 435]], "tags": ["图"]},
+        })
+        check("create an ink annotation (a drawing from ReadIN's pen)", status == 200 and len(body.get("key", "")) == 8, (status, body))
+        ink_key = body.get("key")
+        z.call("POST", "/readin/annotations/save", {
+            "attachmentKey": notes["pdf"],
+            "annotation": {"key": ink_key, "type": "ink", "comment": "改过的想法", "color": "#2ea8e5", "pageIndex": 0, "paths": circle[:1], "width": 2.5},
+        })
+        status, body = z.call("GET", "/readin/annotations?key=" + notes["pdf"])
+        k = next((x for x in body["annotations"] if x.get("key") == ink_key), None)
+        check("ink read back with its strokes, width, new thought and color, tags kept", k and k["type"] == "ink" and k["comment"] == "改过的想法"
+              and k["color"] == "#2ea8e5" and k["position"].get("paths") == circle[:1] and k["position"].get("width") == 2.5
+              and [t["name"] for t in k.get("tags", [])] == ["图"], k)
+        status, body = z.call("POST", "/readin/annotations/delete", {"attachmentKey": notes["pdf"], "keys": [box_key, (t or {}).get("key", ""), ink_key or ""]})
+        check("delete box, text and ink annotation", len(body.get("trashed", [])) == 3, body)
         bad_cases = [
-            ({"type": "ink", "pageIndex": 0, "rects": [rect]}, "unsupported type"),
+            ({"type": "squiggle", "pageIndex": 0, "rects": [rect]}, "unsupported type"),
+            ({"type": "ink", "pageIndex": 0, "paths": [[1, 2, 3]], "width": 2}, "ink with a broken stroke"),
+            ({"type": "ink", "pageIndex": 0, "paths": [[1, 2, 3, 4]], "width": 0}, "ink without a width"),
             ({"type": "highlight", "pageIndex": -1, "rects": [rect]}, "negative page"),
             ({"type": "highlight", "pageIndex": 0, "rects": [[1, 2, 3]]}, "bad rect"),
             ({"key": notes["item"], "type": "highlight", "pageIndex": 0, "rects": [rect]}, "key of a paper"),
@@ -303,7 +322,7 @@ def main():
 
         print("notes with live citations (v0.5.0)")
         status, body = z.call("GET", "/readin/ping")
-        check("api 10 (v0.10.0 journal tags from Ethereal Style; v0.9.0 add papers)", body.get("api") == 10, body)
+        check("api 11 (v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 11, body)
         # a ReadIN highlight with the page number printed on the paper
         status, body = z.call("POST", "/readin/annotations/save", {
             "attachmentKey": notes["pdf"],
