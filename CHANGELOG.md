@@ -13,6 +13,17 @@ come along. Changing the color or comment in Zotero, or erasing strokes with Zot
 - Tests: three more (save an ink annotation and read it back with its strokes, width, comment, color and tags; refuse a broken stroke;
   refuse a missing width), against a throwaway Zotero.
 
+## 0.11.2 · 2026-12-02 · ReadIN's new addresses (app.readin.cc, cnapp.readin.cc); Open in ReadIN stays where your books and notes are
+
+On launch day ReadIN moves to app.readin.cc (international) and cnapp.readin.cc (mainland); beta.anqapdf.app and cn-beta.anqapdf.app
+stay forever. A person's books and notes live in their browser, separately for each address, so the plugin must never start opening a
+new, still empty page:
+- the plugin now answers the two new addresses too (look-alike addresses are still refused);
+- /readin/hello takes `home`: with `home: false` (ReadIN on the new address before anything has moved there) the remembered site stays
+  as it is; with `home: true` (after the one-tap move, or once that page holds their things) the new address takes over. ReadIN pages
+  that don't send `home` keep the old rule, so nothing changes for anyone today. /readin/ping says `home: true`.
+- Test: dev/test_home.py (about 2 seconds).
+
 ## 0.11.1 · 2026-11-30 · Open in ReadIN opens the paper's own PDF, not a translation ReadIN saved back
 
 Zotero sorts a paper's attachments by title, so a translated PDF ReadIN saved back ("BERT …（中文译文）", tagged "ReadIN 译文") could be
