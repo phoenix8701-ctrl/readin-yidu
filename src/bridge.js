@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 11, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 12, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -21,6 +21,9 @@ ReadINYidu.bridge = {
   // 9 (v0.9.0): /readin/add adds a paper found from a reference in ReadIN (by DOI, with the CSL ReadIN found) and finds its PDF
   // 10 (v0.10.0): a paper is described with { journalTags }: the journal tags Ethereal Style already shows in Zotero (IF, SCI Q1, 中科院 1区…)
   // 11 (v0.12.0): /readin/annotations/save takes ink (a drawing made with ReadIN's pen: { paths, width }, PDF points)
+  // 12 (v0.13.0): EPUB books: a paper is described with { epubs }, /readin/items also lists standalone EPUBs, /readin/item says { epub }
+  // when there's no PDF (or the EPUB itself was asked for), /readin/file sends the EPUB, /readin/annotations answers [] for it
+  // (ReadIN's notes go into the "ReadIN 笔记" note, like web snapshots)
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -139,6 +142,7 @@ ReadINYidu.bridge = {
       // translation: a translated PDF ReadIN saved back (v0.11.1; listed after the paper's own PDFs)
       pdfs: Y.pdfsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename, linkMode: a.attachmentLinkMode, ...(Y.isTranslation(a) ? { translation: true } : {}) })),
       snapshots: Y.snapshotsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })),
+      epubs: Y.epubsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })), // v0.13.0
       ...this.styleTags(item),
     };
   },
@@ -190,22 +194,26 @@ ReadINYidu.bridge = {
     } else {
       items = await Zotero.Items.getAll(Y.libraryID(), true, false);
     }
-    // Standalone PDFs (no parent item) count as papers too.
-    items = items.filter((i) => i.isRegularItem() || (Y.isPDF(i) && i.isTopLevelItem()));
+    // Standalone PDFs (no parent item) count as papers too; so do standalone EPUBs (v0.13.0).
+    items = items.filter((i) => i.isRegularItem() || ((Y.isPDF(i) || Y.isEPUB(i)) && i.isTopLevelItem()));
     return { items: items.map((i) => this.describe(i)) };
   },
 
-  // key may be a paper, one of its PDFs or (v0.7.0) one of its web snapshots. "pdf" is the PDF to open;
-  // "snapshot" is the web snapshot, sent when there is no PDF or the snapshot itself was asked for (then pdf is null).
+  // key may be a paper, one of its PDFs, (v0.13.0) one of its EPUBs or (v0.7.0) one of its web snapshots. "pdf" is the PDF to open;
+  // "epub" is the EPUB, sent when there is no PDF or the EPUB itself was asked for; "snapshot" the web snapshot, sent when there is
+  // neither (or the snapshot itself was asked for). Only one of the three is set.
   itemInfo(key) {
     const Y = ReadINYidu;
     const item = Y.item(key);
-    const paper = (Y.isPDF(item) || Y.isSnapshot(item)) && item.parentItem ? item.parentItem : item;
-    const pdf = Y.isPDF(item) ? item : Y.isSnapshot(item) ? null : Y.pdfsOf(paper)[0] || null;
-    const snapshot = Y.isSnapshot(item) ? item : pdf ? null : Y.snapshotsOf(paper)[0] || null;
+    const paper = (Y.isPDF(item) || Y.isEPUB(item) || Y.isSnapshot(item)) && item.parentItem ? item.parentItem : item;
+    const asked = Y.isPDF(item) || Y.isEPUB(item) || Y.isSnapshot(item);
+    const pdf = Y.isPDF(item) ? item : asked ? null : Y.pdfsOf(paper)[0] || null;
+    const epub = Y.isEPUB(item) ? item : asked || pdf ? null : Y.epubsOf(paper)[0] || null;
+    const snapshot = Y.isSnapshot(item) ? item : asked || pdf || epub ? null : Y.snapshotsOf(paper)[0] || null;
     return {
       item: this.describe(paper),
       pdf: pdf && { key: pdf.key, filename: pdf.attachmentFilename },
+      epub: epub && { key: epub.key, filename: epub.attachmentFilename },
       snapshot: snapshot && { key: snapshot.key, filename: snapshot.attachmentFilename },
     };
   },
@@ -309,7 +317,7 @@ ReadINYidu.bridge = {
 
   async file(key) {
     const att = ReadINYidu.item(key);
-    if (!ReadINYidu.isPDF(att) && !ReadINYidu.isSnapshot(att)) throw this.bad("not a PDF or web snapshot attachment");
+    if (!ReadINYidu.isPDF(att) && !ReadINYidu.isSnapshot(att) && !ReadINYidu.isEPUB(att)) throw this.bad("not a PDF, EPUB or web snapshot attachment");
     const path = await att.getFilePathAsync();
     if (!path) {
       const e = new Error("file not on this computer");
@@ -322,7 +330,8 @@ ReadINYidu.bridge = {
 
   async annotations(key) {
     const att = ReadINYidu.item(key);
-    if (ReadINYidu.isSnapshot(att)) return { annotations: [] }; // v0.7.0: ReadIN doesn't read snapshot annotations yet
+    // v0.7.0 / v0.13.0: ReadIN doesn't read snapshot or EPUB annotations yet (its notes go into the "ReadIN 笔记" note)
+    if (ReadINYidu.isSnapshot(att) || ReadINYidu.isEPUB(att)) return { annotations: [] };
     if (!ReadINYidu.isPDF(att)) throw this.bad("not a PDF attachment");
     const list = [];
     for (const a of att.getAnnotations()) list.push(await Zotero.Annotations.toJSON(a));

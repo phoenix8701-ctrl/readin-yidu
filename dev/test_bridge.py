@@ -35,7 +35,7 @@ def main():
 
         print("who may connect")
         status, body = z.call("GET", "/readin/ping")
-        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 11 and body.get("update") is True, body)
+        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 12 and body.get("update") is True, body)
         check("answer allows that page (CORS)", z.last_headers.get("Access-Control-Allow-Origin") == "https://beta.anqapdf.app", z.last_headers)
         for origin in ["https://cn-beta.anqapdf.app", "https://readin.cc"]:
             status, _ = z.call("GET", "/readin/ping", origin=origin)
@@ -322,7 +322,7 @@ def main():
 
         print("notes with live citations (v0.5.0)")
         status, body = z.call("GET", "/readin/ping")
-        check("api 11 (v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 11, body)
+        check("api 12 (v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 12, body)
         # a ReadIN highlight with the page number printed on the paper
         status, body = z.call("POST", "/readin/annotations/save", {
             "attachmentKey": notes["pdf"],
@@ -528,6 +528,38 @@ def main():
         check("paper with a PDF: still a PDF, no snapshot", body.get("pdf") and body["pdf"]["key"] in [x["key"] for x in body["item"]["pdfs"]] and body.get("snapshot") is None, body)
         shown = z.eval(menu_js.replace(f"selectItem({pdf_item[0]})", f"selectItem({snap[2]})"))
         check("right-click a paper with only a snapshot: 在 ReadIN 打开", shown == ["在 ReadIN 打开"], shown)
+
+        print("EPUB books (v0.13.0)")
+        import tempfile
+        import zipfile
+        epub_path = Path(tempfile.gettempdir()) / "readin-epub-test.epub"
+        if True:
+            with zipfile.ZipFile(epub_path, "w") as zf:
+                zf.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip")
+                zf.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+                zf.writestr("OEBPS/content.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">readin-epub-test</dc:identifier><dc:title>EPUB Test Book</dc:title><dc:language>en</dc:language></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>')
+                zf.writestr("OEBPS/c1.xhtml", '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter 1</title></head><body><h1>Chapter 1</h1><p>' + "Reading a book in ReadIN. " * 30 + '</p></body></html>')
+        book = z.eval("""
+          const parent = new Zotero.Item('book'); parent.setField('title', 'An EPUB Book'); await parent.saveTx();
+          const att = await Zotero.Attachments.importFromFile({ file: %s, parentItemID: parent.id, contentType: 'application/epub+zip' });
+          const alone = await Zotero.Attachments.importFromFile({ file: %s, contentType: 'application/epub+zip' });
+          return [parent.key, att.key, parent.id, alone.key];""" % (json.dumps(str(epub_path)), json.dumps(str(epub_path))))
+        status, body = z.call("GET", f"/readin/item?key={book[0]}")
+        check("paper with only an EPUB: no pdf, the epub instead (no snapshot)", status == 200 and body["pdf"] is None and (body.get("epub") or {}).get("key") == book[1] and body.get("snapshot") is None, body)
+        check("the paper lists its EPUB", [x["key"] for x in body["item"].get("epubs", [])] == [book[1]], body["item"])
+        status, body = z.call("GET", f"/readin/item?key={book[1]}")
+        check("asking for the EPUB itself: that EPUB, under its paper", body["pdf"] is None and body["epub"]["key"] == book[1] and body["item"]["key"] == book[0], body)
+        status, body = z.call("GET", f"/readin/file?key={book[1]}")
+        check("EPUB file: the zip (starts with PK, says application/epub+zip)", status == 200 and unb64(body["base64url"])[:2] == b"PK" and b"application/epub+zip" in unb64(body["base64url"])[:80], (status, body.get("filename") if isinstance(body, dict) else body))
+        status, body = z.call("GET", f"/readin/annotations?key={book[1]}")
+        check("EPUB annotations: an empty list, not an error", status == 200 and body["annotations"] == [], (status, body))
+        status, body = z.call("GET", "/readin/items")
+        listed = {x["key"]: x for x in body["items"]}
+        check("the item list shows the EPUB book and a standalone EPUB", book[0] in listed and listed[book[0]]["epubs"] and book[3] in listed and listed[book[3]]["epubs"][0]["key"] == book[3], [k for k in listed][:20])
+        status, body = z.call("GET", f"/readin/item?key={notes['item']}")
+        check("paper with a PDF: still the PDF, no epub", body.get("pdf") and body.get("epub") is None, body)
+        shown = z.eval(menu_js.replace(f"selectItem({pdf_item[0]})", f"selectItem({book[2]})"))
+        check("right-click a paper with only an EPUB: 在 ReadIN 打开", shown == ["在 ReadIN 打开"], shown)
 
         print("rename a paper from ReadIN (v0.8.0)")
         plain = seeded["A Paper Without Its PDF"]

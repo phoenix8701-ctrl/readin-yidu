@@ -1,5 +1,5 @@
 /* global Zotero, ReadINYidu */
-// "Open in ReadIN": right-click menu on a paper, and a button in the reader's toolbar (PDF; v0.7.0 web snapshots too).
+// "Open in ReadIN": right-click menu on a paper, and a button in the reader's toolbar (PDF; v0.7.0 web snapshots too; v0.13.0 EPUB books too).
 
 ReadINYidu.ui = {
   menuID: null,
@@ -87,7 +87,7 @@ ReadINYidu.ui = {
   },
 
   wanted(reader) {
-    return reader.type === "pdf" || reader.type === "snapshot";
+    return reader.type === "pdf" || reader.type === "snapshot" || reader.type === "epub"; // EPUB: v0.13.0
   },
 
   button(reader, doc) {

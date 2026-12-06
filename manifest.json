@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "ReadIN 译读",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Read your Zotero papers in ReadIN: full-page side-by-side translation, AI summary and Q&A with page links, highlights and notes back to Zotero. 在 ReadIN 里读论文：整页中英对照翻译，高亮和笔记送回文献库。英語論文を ReadIN で全文翻訳・対訳表示、AI に質問、ハイライトとメモは Zotero へ。영어 논문을 ReadIN에서 번역·대역으로 읽고 AI에게 질문, 하이라이트와 메모는 Zotero로.",
   "homepage_url": "https://readin.cc",
   "author": "Anqa Labs",

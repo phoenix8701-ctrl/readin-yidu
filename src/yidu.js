@@ -156,9 +156,20 @@ ReadINYidu = {
     return Zotero.Items.get(item.getAttachments()).filter((a) => !a.deleted && this.isSnapshot(a));
   },
 
-  // What "Open in ReadIN" opens for this item: its PDF, or else its web snapshot (v0.7.0)
+  // v0.13.0: EPUB books (ReadIN reads them as e-books; notes go into the "ReadIN 笔记" note, like web snapshots)
+  isEPUB(item) {
+    return item.isAttachment() && item.attachmentContentType === "application/epub+zip" && item.attachmentLinkMode !== Zotero.Attachments.LINK_MODE_LINKED_URL;
+  },
+
+  epubsOf(item) {
+    if (this.isEPUB(item)) return [item];
+    if (!item.isRegularItem()) return [];
+    return Zotero.Items.get(item.getAttachments()).filter((a) => !a.deleted && this.isEPUB(a));
+  },
+
+  // What "Open in ReadIN" opens for this item: its PDF, or else its EPUB (v0.13.0), or else its web snapshot (v0.7.0)
   readable(item) {
-    return this.pdfsOf(item)[0] || this.snapshotsOf(item)[0] || null;
+    return this.pdfsOf(item)[0] || this.epubsOf(item)[0] || this.snapshotsOf(item)[0] || null;
   },
 
   openInReadIN(attachmentKey) {

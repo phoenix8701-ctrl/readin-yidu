@@ -1,5 +1,20 @@
 # 更新记录
 
+## 0.13.0 · 2026-12-06 · EPUB books in Zotero open in ReadIN
+
+A mainland ReadIN user asked (ReadIN requirement 678): "can it sync EPUB books from Zotero too? Right now it only recognizes PDFs."
+Items whose only file is an EPUB now show up on ReadIN's shelf and open there as e-books (translation, highlights, thoughts and Ask AI
+as usual); ReadIN writes the highlights and thoughts into the "ReadIN 笔记" note under the book, the same way it does for web snapshots
+(plugin 0.7). Zotero's own EPUB annotations aren't read or written yet.
+
+- A paper is described with `epubs` ([{ key, filename }]); `/readin/items` also lists standalone EPUBs (no parent item).
+- `/readin/item` says `{ epub }` when there's no PDF (or the EPUB itself was asked for); a paper with a PDF still opens the PDF.
+- `/readin/file` sends the EPUB; `/readin/annotations` answers an empty list for it.
+- Right-click an item with only an EPUB → 「在 ReadIN 打开」; the "ReadIN" button also shows in Zotero's EPUB reader.
+- The local API version is now 12. Older ReadIN ignores `epubs`; ReadIN v0.580 lists EPUBs once the plugin has updated (it updates itself).
+- Tests: eight more against a throwaway Zotero (paper with only an EPUB, the EPUB itself, its file, its empty annotations, the item list
+  with a standalone EPUB, a paper with a PDF still opens the PDF, the right-click menu).
+
 ## 0.12.1 · 2026-12-02 · Korean right-click menu; Japanese and Korean keywords in the description
 
 - The right-click menu and the reader toolbar button follow Zotero's language in Korean too: 「ReadIN에서 열기」 (before, Korean Zotero
