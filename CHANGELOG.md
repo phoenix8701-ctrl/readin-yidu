@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.13.1 · 2026-12-12 · ReadIN's shelf can sort papers by Zotero's "Date Added"
+
+ReadIN's shelf gets a "Date added" sort (ReadIN requirement 854: new papers first). For papers from Zotero it uses the same date as
+Zotero's "Date Added" column, so the order matches Zotero.
+
+- A paper is described with `dateAdded` (ISO 8601, like `dateModified`). Nothing else changed: same local API (12), no new permissions.
+- Older ReadIN ignores it; until the plugin has updated (it updates itself), ReadIN sorts Zotero papers by their date modified.
+- Tests: one more (a paper says when it was added).
+
 ## 0.13.0 · 2026-12-06 · EPUB books in Zotero open in ReadIN
 
 A mainland ReadIN user asked (ReadIN requirement 678): "can it sync EPUB books from Zotero too? Right now it only recognizes PDFs."

@@ -5,6 +5,7 @@
 
 import base64
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -119,6 +120,7 @@ def main():
         paper = next(i for i in body["items"] if i["key"] == notes["item"])
         check("CSL title and authors", paper["csl"]["title"].startswith("Notes on Reading") and paper["csl"]["author"][1]["family"] == "Chen", paper["csl"])
         check("paper lists its PDF", [p["key"] for p in paper["pdfs"]] == [notes["pdf"]], paper["pdfs"])
+        check("paper says when it was added (v0.13.1)", re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", paper.get("dateAdded") or "") is not None, paper.get("dateAdded"))
         no_pdf = next(i for i in body["items"] if i["title"] == "A Paper Without Its PDF")
         check("paper without PDF has empty pdfs", no_pdf["pdfs"] == [], no_pdf)
         status, body = z.call("GET", "/readin/items?collection=" + notes["collection"])
