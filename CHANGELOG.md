@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.13.2 · 2026-12-14 · An item with both the article and its supporting information opens the article
+
+A mainland ReadIN user (ReadIN requirement 924): "when an item has the article and its SI and the SI comes first, ReadIN only ever
+opens the SI, never the article." Zotero sorts attachments by title, and the plugin took the first PDF, so a file named
+"Supporting Information.pdf" or "ja2c01234_si_001.pdf" won over the article.
+
+- An item's PDFs are now ordered article → supporting information → ReadIN translations. Inside each group the order follows
+  Zotero's own double-click choice (the PDF whose URL matches the item's URL first, then the one added earliest).
+- Supporting information is recognized by its title or file name: Supporting Information, Supplementary, SI / ESI, Springer
+  `MOESM…_ESM`, Elsevier `mmc1`, PNAS `sapp`, Science `_SM`, Wiley `sup-0001`, bioRxiv `media-1`, Appendix, Additional file,
+  Extended Data, Table S1 / Fig. S2, Peer Review File, Reporting Summary, and the Chinese, Japanese and Korean words for them.
+  Words from the paper's own title or author names don't count ("Dietary Supplements", an author named Si, Si3N4).
+- Each PDF in a paper's description carries `si: true / false`, so ReadIN can tell. Right-clicking the SI attachment itself and
+  choosing 「在 ReadIN 打开」 still opens the SI. Same local API (12), no new permissions.
+- Tests: eight more against a throwaway Zotero (Zotero's raw order puts the SI first → the item opens the article; asking for the SI
+  opens the SI; the oldest PDF first; the URL-matched PDF first; title and author words ignored; 22 file names).
+
 ## 0.13.1 · 2026-12-12 · ReadIN's shelf can sort papers by Zotero's "Date Added"
 
 ReadIN's shelf gets a "Date added" sort (ReadIN requirement 854: new papers first). For papers from Zotero it uses the same date as

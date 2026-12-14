@@ -141,7 +141,9 @@ ReadINYidu.bridge = {
       dateModified: Zotero.Date.sqlToISO8601(item.dateModified),
       dateAdded: Zotero.Date.sqlToISO8601(item.dateAdded), // v0.13.1: ReadIN's shelf can sort by when a paper was added (Zotero's "Date Added")
       // translation: a translated PDF ReadIN saved back (v0.11.1; listed after the paper's own PDFs)
-      pdfs: Y.pdfsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename, linkMode: a.attachmentLinkMode, ...(Y.isTranslation(a) ? { translation: true } : {}) })),
+      // si (v0.13.2, always true or false): looks like supplementary material, listed after the article; ReadIN takes a boolean
+      // here to mean this plugin already put the article first
+      pdfs: Y.sortedPdfs(item).map(({ att: a, si }) => ({ key: a.key, filename: a.attachmentFilename, linkMode: a.attachmentLinkMode, si, ...(Y.isTranslation(a) ? { translation: true } : {}) })),
       snapshots: Y.snapshotsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })),
       epubs: Y.epubsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })), // v0.13.0
       ...this.styleTags(item),

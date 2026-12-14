@@ -139,10 +139,54 @@ ReadINYidu = {
   },
 
   pdfsOf(item) {
-    if (this.isPDF(item)) return [item];
+    return this.sortedPdfs(item).map((p) => p.att);
+  },
+
+  // v0.13.2 (ReadIN requirement 924): an item holding both the article and its supporting information (SI) opened the SI whenever
+  // Zotero listed the SI first (attachments are sorted by title), and the article couldn't be opened from the item at all.
+  // Now the article comes first: PDFs whose title or file name looks like supplementary material go after it, translations last,
+  // and within each group the order is Zotero's own for a double-click (Item.getBestAttachments: the PDF saved from the item's
+  // URL first, then the oldest), so an SI with a meaningless name added after the article still comes second.
+  // Answers [{ att, si }]; si is only worked out when there are two or more PDFs (a lone PDF is the paper).
+  sortedPdfs(item) {
+    if (this.isPDF(item)) return [{ att: item, si: false }];
     if (!item.isRegularItem()) return [];
     const pdfs = Zotero.Items.get(item.getAttachments()).filter((a) => !a.deleted && this.isPDF(a));
-    return [...pdfs.filter((a) => !this.isTranslation(a)), ...pdfs.filter((a) => this.isTranslation(a))];
+    if (pdfs.length < 2) return pdfs.map((att) => ({ att, si: false }));
+    const ctx = this.supplementContext(item);
+    const list = pdfs.map((att) => ({ att, translation: this.isTranslation(att), si: false }));
+    for (const p of list) p.si = !p.translation && this.looksSupplement(`${p.att.getField("title")} | ${p.att.attachmentFilename}`, ctx);
+    const rank = (p) => (p.translation ? 2 : p.si ? 1 : 0);
+    const url = String(item.getField("url") || "");
+    const fromUrl = (p) => (url && p.att.getField("url") === url ? 0 : 1);
+    const added = (p) => String(p.att.dateAdded || "");
+    return list
+      .sort((a, b) => rank(a) - rank(b) || fromUrl(a) - fromUrl(b) || (added(a) < added(b) ? -1 : added(a) > added(b) ? 1 : 0))
+      .map(({ att, si }) => ({ att, si }));
+  },
+
+  // Words that mark a PDF as supplementary material (the same list as ReadIN's src/zotero.js SUPPLEMENT_WORDS; keep them alike):
+  // Supporting Information, Supplementary / Supplemental, Suppl, SI / ESI (ACS "…_si_001.pdf", RSC), Springer "MOESM1_ESM",
+  // Elsevier / Cell "mmc1", PNAS "sapp", Science "…_SM", Wiley "sup-0001", bioRxiv "media-1", Appendix, Additional file,
+  // Extended Data, "Table S1", peer review files and reporting summaries, and the same in Chinese, Japanese and Korean.
+  SUPPLEMENT: /supporting[\s_.-]*info(?:rmation)?|(?<![a-z])(?:supplement(?:ary|al)|supplements?(?![a-z]))|(?<![a-z])supp(?:l|s|mat|info)?(?![a-z])|(?<![a-z0-9])e?si(?![a-z])|moesm\d*|(?<![a-z])esm(?![a-z])|(?<![a-z])mmc\d+|(?<![a-z])sapp(?![a-z])|[_-]sm(?![a-z])|(?<![a-z])appendi(?:x|ces)(?![a-z])|additional[\s_.-]*files?|extended[\s_.-]*data|(?<![a-z])media-\d+(?=\.pdf$|$|\s*\|)|(?<![a-z])sup[-_]?\d|(?<![a-z])(?:data|tables?|fig(?:ure)?s?|movies?|videos?|text)[\s_.-]*s\d|peer[\s_.-]*review[\s_.-]*file|reporting[\s_.-]*summary|补充材料|补充信息|补充资料|支持信息|支撑信息|辅助材料|附件|附录|補充材料|補充資料|補充資訊|支援資訊|附錄|補足資料|補足情報|付録|보충\s*자료|부록/gi,
+
+  // The paper's own title and its authors' names: a word found there doesn't make a PDF supplementary
+  // ("Dietary supplements and …" renamed by Zotero, an author called Si, "Si3N4 waveguides").
+  supplementContext(paper) {
+    const norm = (s) => String(s || "").normalize("NFKC").toLowerCase();
+    const title = norm(paper.getField("title"));
+    const names = norm(paper.getCreators().map((c) => `${c.firstName || ""} ${c.lastName || ""}`).join(" "));
+    return { words: new Set(`${title} ${names}`.split(/[^\p{L}]+/u).filter(Boolean)), plain: title.replace(/[^\p{L}\p{N}]+/gu, "") };
+  },
+
+  looksSupplement(text, ctx) {
+    for (const m of String(text || "").normalize("NFKC").matchAll(this.SUPPLEMENT)) {
+      const key = m[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+      const inTitle = ctx.words.has(key) || ((key.length >= 6 || /[^\x00-\x7f]/.test(key)) && ctx.plain.includes(key));
+      if (!inTitle) return true;
+    }
+    return false;
   },
 
   // v0.7.0: web snapshots (a saved web page, text/html, stored in Zotero; not a plain link to a URL)

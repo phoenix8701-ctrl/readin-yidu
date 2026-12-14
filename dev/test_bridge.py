@@ -454,6 +454,72 @@ def main():
         check("right-click Open in ReadIN on the paper opens its own PDF", readable == notes["pdf"], readable)
         status, info = z.call("GET", f"/readin/item?key={newer[0] if newer else ''}")
         check("asking for a translated PDF itself still opens that one", status == 200 and info["pdf"]["key"] == (newer[0] if newer else ""), info)
+
+        # v0.13.2 (ReadIN requirement 924): the article before its supporting information, whatever Zotero's title order says
+        print("the article before its supporting information (v0.13.2)")
+        made = z.eval("""
+          const libraryID = Zotero.Libraries.userLibraryID;
+          const src = SRC;
+          const tmp = PathUtils.join(PathUtils.tempDir, "yidu-si-" + Date.now());
+          await IOUtils.makeDirectory(tmp);
+          async function paper(title, creators, url) {
+            const item = new Zotero.Item("journalArticle"); item.libraryID = libraryID;
+            item.setField("title", title); if (url) item.setField("url", url);
+            item.setCreators(creators.map((n) => ({ firstName: n[0], lastName: n[1], creatorType: "author" })));
+            await item.saveTx(); return item;
+          }
+          async function pdf(item, name, title, added, url) {
+            const path = PathUtils.join(tmp, name); await IOUtils.copy(src, path);
+            const att = await Zotero.Attachments.importFromFile({ file: path, parentItemID: item.id });
+            att.setField("title", title); if (url) att.setField("url", url); att.setField("dateAdded", added); await att.saveTx();
+            return att.key;
+          }
+          const raw = (item) => Zotero.Items.get(item.getAttachments()).map((a) => a.key);
+          const out = {};
+          let it = await paper("Graphene Membranes for Water", [["Ann", "Smith"]], "");
+          out.si = { item: it.key, main: await pdf(it, "Smith - 2022 - Graphene Membranes.pdf", "Smith - 2022 - Graphene Membranes.pdf", "2022-01-01 10:00:00"),
+                     si: await pdf(it, "ja2c01234_si_001.pdf", "ACS Supporting Information", "2022-01-01 10:05:00") };
+          out.si.raw = raw(it);
+          it = await paper("Plain Names", [["Bo", "Li"]], "");
+          out.old = { item: it.key, older: await pdf(it, "b.pdf", "B", "2022-01-01 10:00:00"), newer: await pdf(it, "a.pdf", "A", "2022-01-01 11:00:00") };
+          it = await paper("Saved From The Page", [["Bo", "Li"]], "https://example.org/article");
+          out.url = { item: it.key, other: await pdf(it, "a.pdf", "A", "2022-01-01 10:00:00"), page: await pdf(it, "z.pdf", "Z", "2022-01-01 11:00:00", "https://example.org/article") };
+          it = await paper("Dietary Supplements and Sleep", [["Wei", "Si"]], "");
+          out.words = { item: it.key, mmc: await pdf(it, "mmc1.pdf", "mmc1.pdf", "2022-01-01 10:00:00"),
+                        main: await pdf(it, "Si - 2021 - Dietary Supplements and Sleep.pdf", "Si - 2021 - Dietary Supplements and Sleep.pdf", "2022-01-01 11:00:00") };
+          out.words.raw = raw(it);
+          return out;
+        """.replace("SRC", json.dumps(str(TEST_PDFS / "English test - Notes on Reading.pdf"))))
+        si = made["si"]
+        check("(setup) Zotero itself lists the SI first (sorted by title)", si["raw"] == [si["si"], si["main"]], si)
+        status, info = z.call("GET", f"/readin/item?key={si['item']}")
+        pdfs = info.get("item", {}).get("pdfs", []) if status == 200 else []
+        check("a paper with its SI: Open in ReadIN gets the article; the SI is listed second, marked si",
+              status == 200 and info["pdf"]["key"] == si["main"] and [(p["key"], p["si"]) for p in pdfs] == [(si["main"], False), (si["si"], True)], info)
+        readable = z.eval(f'return Zotero.__readinYidu.readable(Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{si["item"]}")).key')
+        check("right-click Open in ReadIN on that paper opens the article", readable == si["main"], readable)
+        status, info = z.call("GET", f"/readin/item?key={si['si']}")
+        check("asking for the SI itself (right-click the attachment) still opens the SI", status == 200 and info["pdf"]["key"] == si["si"], info)
+        status, info = z.call("GET", f"/readin/item?key={made['old']['item']}")
+        check("two PDFs with plain names: the one added first, like Zotero's double-click", status == 200 and info["pdf"]["key"] == made["old"]["older"]
+              and all(p["si"] is False for p in info["item"]["pdfs"]), info)
+        status, info = z.call("GET", f"/readin/item?key={made['url']['item']}")
+        check("the PDF saved from the paper's own URL comes first, like Zotero's double-click", status == 200 and info["pdf"]["key"] == made["url"]["page"], info)
+        words = made["words"]
+        status, info = z.call("GET", f"/readin/item?key={words['item']}")
+        pdfs = info.get("item", {}).get("pdfs", []) if status == 200 else []
+        check("words from the paper's own title or authors don't count (Supplements, an author called Si); mmc1 is the SI",
+              words["raw"][0] == words["mmc"] and status == 200 and info["pdf"]["key"] == words["main"]
+              and [(p["key"], p["si"]) for p in pdfs] == [(words["main"], False), (words["mmc"], True)], (words, info))
+        names = z.eval("""
+          const Y = Zotero.__readinYidu, ctx = { words: new Set(["graphene"]), plain: "graphene" };
+          return ["ja2c01234_si_001.pdf", "41586_2020_2012_MOESM1_ESM.pdf", "1-s2.0-S0092867420301234-mmc2.pdf", "pnas.2001234117.sapp.pdf",
+            "aaz1234_Smith_SM.pdf", "adma202001234-sup-0001-SuppMat.pdf", "media-1.pdf", "Supplementary Information.pdf", "Appendix S1.pdf",
+            "Table S2.pdf", "Additional file 1.pdf", "补充材料.pdf", "支持信息.pdf", "附録 | 補足資料.pdf", "ESI.pdf",
+            "Full Text PDF", "Smith - 2022 - Graphene Membranes.pdf", "Physics of supersonic flows.pdf", "Social media in 2020.pdf",
+            "Support vector machines.pdf", "Vitamin D supplementation.pdf", "Accepted Version"].map((n) => Y.looksSupplement(n, ctx));
+        """)
+        check("names that look like supplementary material, and ones that don't", names == [True] * 15 + [False] * 7, names)
         status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "files": [{"name": "x.pdf", "base64url": base64.urlsafe_b64encode(b"hello world").decode()}]})
         check("refuse something that is not a PDF", status == 400, (status, body))
         status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "files": []})
