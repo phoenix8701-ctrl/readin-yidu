@@ -8,24 +8,30 @@ ReadINYidu.ui = {
 
   start() {
     const Y = ReadINYidu;
+    // v0.14.0: Zotero 7 has no MenuManager (Zotero 8 added it): there we put our own line in each main window's item menu.
     try {
-      this.menuID = Zotero.MenuManager.registerMenu({
-        menuID: "readin-yidu-open",
-        pluginID: Y.id,
-        target: "main/library/item",
-        menus: [{
-          menuType: "menuitem",
-          onShowing: (event, context) => {
-            context.menuElem.setAttribute("label", Y.t("open"));
-            const items = context.items || [];
-            context.setVisible(items.length === 1 && Boolean(Y.readable(items[0])));
-          },
-          onCommand: (event, context) => {
-            const att = Y.readable(context.items[0]);
-            if (att) Y.openInReadIN(att.key).catch((e) => Zotero.logError(e));
-          },
-        }],
-      });
+      if (!Zotero.MenuManager) {
+        this.windowMenus = new Map();
+        for (const win of Zotero.getMainWindows?.() || []) this.addToWindow(win);
+      } else {
+        this.menuID = Zotero.MenuManager.registerMenu({
+          menuID: "readin-yidu-open",
+          pluginID: Y.id,
+          target: "main/library/item",
+          menus: [{
+            menuType: "menuitem",
+            onShowing: (event, context) => {
+              context.menuElem.setAttribute("label", Y.t("open"));
+              const items = context.items || [];
+              context.setVisible(items.length === 1 && Boolean(Y.readable(items[0])));
+            },
+            onCommand: (event, context) => {
+              const att = Y.readable(context.items[0]);
+              if (att) Y.openInReadIN(att.key).catch((e) => Zotero.logError(e));
+            },
+          }],
+        });
+      }
     } catch (e) {
       Zotero.logError(e);
     }
@@ -46,8 +52,10 @@ ReadINYidu.ui = {
 
   stop() {
     if (this.menuID) Zotero.MenuManager.unregisterMenu(this.menuID);
+    for (const win of [...(this.windowMenus?.keys() || [])]) this.removeFromWindow(win);
     if (this.toolbarHandler) Zotero.Reader.unregisterEventListener("renderToolbar", this.toolbarHandler);
     this.menuID = null;
+    this.windowMenus = null;
     this.toolbarHandler = null;
     // Take our buttons off the readers still open (an update starts the new copy right away, and it adds its own).
     for (const reader of this.openReaders()) {
@@ -60,6 +68,61 @@ ReadINYidu.ui = {
       } catch (e) {
         Zotero.logError(e);
       }
+    }
+  },
+
+  hasMenu() {
+    return Boolean(this.menuID || this.windowMenus?.size);
+  },
+
+  // Zotero 7 (v0.14.0): "Open in ReadIN" at the end of the item menu of one main window, shown like Zotero 8+ shows it
+  // (one paper picked that has a PDF, web snapshot or EPUB). bootstrap.js calls this for windows opened later.
+  addToWindow(win) {
+    const Y = ReadINYidu;
+    if (!this.windowMenus || this.windowMenus.has(win)) return;
+    const doc = win?.document;
+    const popup = doc?.getElementById("zotero-itemmenu");
+    if (!popup || !doc.createXULElement) return;
+    const separator = doc.createXULElement("menuseparator");
+    separator.className = "readin-yidu-menu-separator";
+    const item = doc.createXULElement("menuitem");
+    item.className = "readin-yidu-menu";
+    item.setAttribute("label", Y.t("open"));
+    const selected = () => win.ZoteroPane?.getSelectedItems?.() || [];
+    item.addEventListener("command", () => {
+      const att = Y.readable(selected()[0]);
+      if (att) Y.openInReadIN(att.key).catch((e) => Zotero.logError(e));
+    });
+    const onShowing = (event) => {
+      if (event.target !== popup) return; // a submenu opening
+      try {
+        const items = selected();
+        const show = items.length === 1 && Boolean(Y.readable(items[0]));
+        item.setAttribute("label", Y.t("open"));
+        item.hidden = !show;
+        separator.hidden = !show;
+      } catch (e) {
+        Zotero.logError(e);
+        item.hidden = separator.hidden = true;
+      }
+    };
+    popup.addEventListener("popupshowing", onShowing);
+    popup.append(separator, item);
+    this.windowMenus.set(win, () => {
+      popup.removeEventListener("popupshowing", onShowing);
+      separator.remove();
+      item.remove();
+    });
+  },
+
+  removeFromWindow(win) {
+    const remove = this.windowMenus?.get(win);
+    if (!remove) return;
+    this.windowMenus.delete(win);
+    try {
+      remove();
+    } catch (e) {
+      Zotero.logError(e);
     }
   },
 

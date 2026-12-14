@@ -18,5 +18,10 @@ function shutdown() {
   ReadINYidu = undefined;
 }
 
-function onMainWindowLoad() {}
-function onMainWindowUnload() {}
+// Zotero 7 only: put "Open in ReadIN" in the item menu of a main window (Zotero 8+ uses MenuManager: these do nothing there).
+function onMainWindowLoad({ window }) {
+  ReadINYidu?.ui?.addToWindow(window);
+}
+function onMainWindowUnload({ window }) {
+  ReadINYidu?.ui?.removeFromWindow(window);
+}

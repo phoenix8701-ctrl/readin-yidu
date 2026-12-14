@@ -29,12 +29,13 @@ ReadINYidu.bridge = {
 
   start() {
     const Y = ReadINYidu;
+    this.patchZotero7();
     const get = (path, fn) => this.add(path, "GET", (req) => fn(req.searchParams, req));
     const post = (path, fn) => this.add(path, "POST", (req) => fn(this.json(req), req));
 
     get("/readin/ping", () => ({
       ok: true, plugin: "readin-yidu", version: Y.version, api: this.API, zotero: Zotero.version, site: Y.site(),
-      menu: Boolean(Y.ui.menuID), update: true, browser: Y.pref("browser", ""), home: true,
+      menu: Y.ui.hasMenu(), update: true, browser: Y.pref("browser", ""), home: true,
     }));
     // ReadIN says hello when it connects, so "Open in ReadIN" opens the same ReadIN (international or mainland).
     // v0.4.0: and in the same browser. ReadIN sends { browser, ready }: ready is true only when ReadIN is set up in that browser
@@ -74,12 +75,42 @@ ReadINYidu.bridge = {
   stop() {
     for (const path of this.paths) delete Zotero.Server.Endpoints[path];
     this.paths = [];
+    this.unpatchZotero7();
+  },
+
+  // v0.14.0: Zotero 7. Its local server has no allowRequestsFromUnsafeWebContent (Zotero 8 added it): every browser request
+  // to our doors got "403 Request not allowed". Zotero 7 lets a request through when it says Zotero-Allowed-Request, but
+  // a web page can't add that header without a preflight Zotero doesn't answer. So on Zotero 7 only, and only for our own
+  // doors, we say it for the request before Zotero checks: the same opt-in Zotero 8+ gives us. Our own check stays as it is
+  // (respond(): only ReadIN's own pages get an answer), so other web pages are still turned away.
+  patchZotero7() {
+    const proto = Zotero.Server.RequestHandler?.prototype;
+    const original = proto?._processEndpoint;
+    if (typeof original !== "function" || String(original).includes("allowRequestsFromUnsafeWebContent")) return; // Zotero 8+
+    const wrapper = function (...args) {
+      if (wrapper.active && this.endpoint?.prototype?.readinYidu === true && this.headers) {
+        this.headers["zotero-allowed-request"] = "1";
+      }
+      return original.apply(this, args);
+    };
+    wrapper.active = true;
+    proto._processEndpoint = wrapper;
+    this.patch = { proto, original, wrapper };
+  },
+
+  unpatchZotero7() {
+    if (!this.patch) return;
+    const { proto, original, wrapper } = this.patch;
+    wrapper.active = false; // if another plugin wrapped it after us, ours just passes requests on from now on
+    if (proto._processEndpoint === wrapper) proto._processEndpoint = original;
+    this.patch = null;
   },
 
   add(path, method, handler) {
     const bridge = this;
     const Endpoint = function () {};
     Endpoint.prototype = {
+      readinYidu: true, // Zotero 7 (patchZotero7)
       supportedMethods: [method],
       supportedDataTypes: "*",
       allowRequestsFromUnsafeWebContent: true,

@@ -1,5 +1,24 @@
 # 更新记录
 
+## 0.14.0 · 2026-12-14 · Works on Zotero 7 too
+
+Some ReadIN users are still on Zotero 7 (a Windows · Edge user on 12-14), and the plugin wouldn't install there: its minimum was
+Zotero 9. Now it installs and works on Zotero 7, 8, 9 and 10.
+
+- Minimum version 7.0 (the update file follows, so Zotero 7 users also get later versions by themselves).
+- Right-click menu: Zotero 7 has no `Zotero.MenuManager` (Zotero 8 added it). There the plugin adds its own 「在 ReadIN 打开」 line at
+  the end of the item menu of each main window (with a separator), shown only when one paper with a PDF, web snapshot or EPUB is
+  picked, in Zotero's language, and takes it away when the plugin stops or updates. Zotero 8+ keeps using MenuManager.
+- The local doors: Zotero 7's server has no `allowRequestsFromUnsafeWebContent` (Zotero 8 added it) and answered every request from
+  ReadIN's page with "403 Request not allowed". On Zotero 7 only, and only for the plugin's own doors, the plugin marks the request
+  `Zotero-Allowed-Request` just before Zotero checks it: the same opt-in Zotero 8+ gives. The plugin's own check is unchanged (only
+  ReadIN's own pages get an answer), so other web pages are still turned away. Zotero 8+ is not touched (the plugin sees that its
+  server already knows the opt-in). Undone when the plugin stops.
+- Same local API (12), no new permissions; nothing changes on Zotero 8–10.
+- Tested on Zotero 7.0.32 (the last Zotero 7) and Zotero 10.0.10: all plugin tests pass on both (local doors 166, Zotero's reader
+  toolbar button 9, updating itself 13, the remembered ReadIN address 10), plus ReadIN's two groups from Chrome on Zotero 7.
+  The test helper plugins also install on Zotero 7 now; the menu test also looks for the Zotero 7 line.
+
 ## 0.13.2 · 2026-12-14 · An item with both the article and its supporting information opens the article
 
 A mainland ReadIN user (ReadIN requirement 924): "when an item has the article and its SI and the SI comes first, ReadIN only ever

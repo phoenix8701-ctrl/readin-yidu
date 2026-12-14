@@ -546,7 +546,7 @@ def main():
           const popup = win.document.getElementById('zotero-itemmenu');
           popup.dispatchEvent(new win.Event('popupshowing'));
           await Zotero.Promise.delay(300);
-          return [...popup.querySelectorAll('menuitem.zotero-custom-menu-item')].filter((m) => !m.hidden).map((m) => m.getAttribute('label'));
+          return [...popup.querySelectorAll('menuitem.zotero-custom-menu-item, menuitem.readin-yidu-menu')].filter((m) => !m.hidden).map((m) => m.getAttribute('label'));
         """ % pdf_item[0]
         shown = z.eval(menu_js)
         check("right-click a paper with a PDF: one 在 ReadIN 打开", shown == ["在 ReadIN 打开"], shown)

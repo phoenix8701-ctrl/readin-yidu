@@ -51,7 +51,7 @@
 
 - **两边都要开着**：ReadIN 和 Zotero 在你自己的电脑上直接连，不经过网络，所以要同时开着、在同一台电脑上。Zotero 里新画的高亮、框选（框公式、图表的方框）、便签、文本框、手绘，下次在 ReadIN 打开这篇时带过来（框选、便签、文本框在 ReadIN 里改了也会存回 Zotero，插件 0.6 起）。
 - **用哪个浏览器打开**：插件会记住你平时用 ReadIN 的浏览器（在那里配好了 ReadIN、连过 Zotero 的那个），「在 ReadIN 打开」就用它打开，不是电脑的默认浏览器（0.4 起；Windows、Mac 上的 Edge、Chrome、Firefox、Safari 等）。还没记住、或者打不开那个浏览器时，用电脑的默认浏览器。
-- **支持**：Zotero 9、10；电脑上的 Chrome 或 Edge（Safari 用不了）。国际版的 AI 在中国大陆、香港、澳门用不了，在这些地方请用大陆版（插件在大陆的时区会默认打开大陆版）。
+- **支持**：Zotero 7、8、9、10；电脑上的 Chrome 或 Edge（Safari 用不了）。国际版的 AI 在中国大陆、香港、澳门用不了，在这些地方请用大陆版（插件在大陆的时区会默认打开大陆版）。
 - **更新**：插件会自己更新：Zotero 每次打开时看一下有没有新版，有就装好，不用重启。想马上更新：Zotero 里「工具 → 插件」，点右上角的齿轮 →「检查更新」。ReadIN 发现插件太旧时，也会提醒你、能直接点「现在更新」（0.3 起）。
 - **隐私**：插件只回答 ReadIN 自己的网页，别的网站一律拒绝。它唯一连互联网的是检查新版：Zotero 打开时去 readin.cc 看一下有没有新版插件（和 Zotero 平时检查插件更新一样，不带你的文献和笔记）。代码开源、不混淆、没有统计。用 AI 功能时，你要翻译或提问的文字会经过 ReadIN 的服务发给 AI。
 - **收费**：插件免费。ReadIN 正式版有免费额度，用得多可以升级。
@@ -143,6 +143,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 
 本机入口的规则（2026-11-16 在 Zotero 10 + Chrome 157 上确认）：
 - 入口设 `allowRequestsFromUnsafeWebContent`，自己检查 `Origin`，只回答 ReadIN 的网址。
+- Zotero 7 还没有 `allowRequestsFromUnsafeWebContent`（Zotero 8 才加），网页来的请求一律回 403。插件在 Zotero 7 上只给自己的入口在 Zotero 检查前标上 `Zotero-Allowed-Request`（等于新版的那个开关），照旧自己检查 `Origin`；右键菜单 Zotero 7 没有 `MenuManager`，改成在主窗口的条目右键菜单最后加一行。
 - Zotero 对 `OPTIONS` 预检不回 CORS 头，所以只用不需要预检的请求：GET，和不设类型的 POST（正文是 JSON 文字）。
 - Zotero 的本机服务只能回文字，PDF 用 base64url 传。
 - Chrome 从网站访问本机要用户允许一次（本机网络权限）。
