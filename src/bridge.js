@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 12, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 13, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -24,6 +24,9 @@ ReadINYidu.bridge = {
   // 12 (v0.13.0): EPUB books: a paper is described with { epubs }, /readin/items also lists standalone EPUBs, /readin/item says { epub }
   // when there's no PDF (or the EPUB itself was asked for), /readin/file sends the EPUB, /readin/annotations answers [] for it
   // (ReadIN's notes go into the "ReadIN 笔记" note, like web snapshots)
+  // 13 (v0.15.0): /readin/add also takes the PDF ReadIN already has ({ file }), papers without a DOI, and { selected: true } (the collection
+  // selected in Zotero); /readin/open also shows an item in the library; /readin/annotations/save takes { nextPageRects } (a highlight that
+  // runs onto the next page is drawn on both pages)
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -69,7 +72,7 @@ ReadINYidu.bridge = {
     // v0.3.0: ReadIN found the plugin too old → update now through Zotero's add-on manager (updater.js)
     post("/readin/update", () => Y.updater.check({ manual: true }));
     // v0.9.0: a paper found from a reference in ReadIN goes into Zotero
-    post("/readin/add", (body) => this.addPaper(body));
+    post("/readin/add", (body) => this.oneAtATime(() => this.addPaper(body)));
   },
 
   stop() {
@@ -300,18 +303,39 @@ ReadINYidu.bridge = {
   // { doi, csl, near }: a paper with this DOI already in the library is answered { exists: true } and nothing is added;
   // otherwise a new item is made from the CSL ReadIN found (Crossref / OpenAlex), put in the collections of the paper being read
   // (near, its Zotero key), and Zotero's own "Find Available PDF" runs in the background with the user's library access.
-  async addPaper({ doi, csl, near } = {}) {
+  // v0.15.0, for papers opened with ReadIN's browser extension: { file: { name, base64url } } is the PDF ReadIN already has, saved under
+  // the item instead of looking for one online; a DOI is then optional (a paper without one is matched by title, year and first author);
+  // { selected: true } puts a new item in the collection selected in Zotero, like Zotero's own browser connector.
+  // A paper that is already there is never moved or changed; it only gets the PDF when it has none. The answer says which PDF is the
+  // paper's ({ pdf }) and whether it is the very file that was sent ({ same }).
+  async addPaper({ doi, csl, near, selected, file } = {}) {
     const Y = ReadINYidu;
-    const clean = String(doi || "").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
-    if (!/^10\.\d{4,9}\/\S+$/.test(clean)) throw this.bad("bad doi");
+    const raw = String(doi || "").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
+    const clean = /^10\.\d{4,9}\/\S+$/.test(raw) ? raw : "";
+    const bytes = file ? this.pdfBytes(file) : null; // check it before anything is written
+    if (!clean && !bytes) throw this.bad("bad doi");
+    const meta = csl && typeof csl === "object" ? csl : {};
     const libraryID = Y.libraryID();
-    const found = await this.findByDoi(libraryID, clean);
-    if (found) return { ok: true, exists: true, key: found.key, title: found.getDisplayTitle() };
-    if (!csl || typeof csl !== "object" || !String(csl.title || "").trim()) throw this.bad("no title");
+    const found = (clean && await this.findByDoi(libraryID, clean)) || (bytes && await this.findByTitle(libraryID, meta, clean)) || null;
+    if (found) {
+      const answer = { ok: true, exists: true, key: found.key, title: found.getDisplayTitle() };
+      if (!bytes) return answer;
+      const own = Y.pdfsOf(found).filter((a) => !Y.isTranslation(a));
+      if (!own.length) {
+        const att = await this.importPdf(found, bytes, file.name);
+        return { ...answer, pdf: att.key, added: true, same: true };
+      }
+      const same = await this.sameFile(own, bytes);
+      return { ...answer, pdf: (same || own[0]).key, added: false, same: Boolean(same) };
+    }
+    if (!String(meta.title || "").trim()) throw this.bad("no title");
     const item = new Zotero.Item();
     item.libraryID = libraryID;
-    Zotero.Utilities.Item.itemFromCSLJSON(item, { type: "article-journal", ...csl, DOI: clean });
+    const data = { type: "article-journal", ...meta };
+    delete data.DOI;
+    Zotero.Utilities.Item.itemFromCSLJSON(item, clean ? { ...data, DOI: clean } : data);
     let collections = [];
+    let collectionName = "";
     if (near) {
       try {
         const paper = Y.item(String(near));
@@ -320,11 +344,120 @@ ReadINYidu.bridge = {
       } catch (e) {
         collections = [];
       }
+    } else if (selected) {
+      const chosen = this.selectedCollection(libraryID);
+      if (chosen) {
+        collections = [chosen.id];
+        collectionName = chosen.name;
+      }
     }
     if (collections.length) item.setCollections(collections);
     await item.saveTx();
-    this.findPdf(item);
-    return { ok: true, exists: false, key: item.key, title: item.getDisplayTitle(), collection: collections.length > 0 };
+    const answer = { ok: true, exists: false, key: item.key, title: item.getDisplayTitle(), collection: collections.length > 0, collectionName };
+    if (!bytes) {
+      this.findPdf(item);
+      return answer;
+    }
+    try {
+      const att = await this.importPdf(item, bytes, file.name);
+      return { ...answer, pdf: att.key, added: true, same: true };
+    } catch (e) {
+      await item.eraseTx(); // no half-saved paper: ReadIN tries again later and would find an item without its PDF
+      throw e;
+    }
+  },
+
+  // Two ReadIN tabs adding the same paper at once would both find nothing and add it twice: one after the other
+  oneAtATime(work) {
+    const run = (this.lastAdd || Promise.resolve()).then(work, work);
+    this.lastAdd = run.catch(() => {});
+    return run;
+  },
+
+  // The collection selected in Zotero's window, when it belongs to My Library (a group library, a saved search, several
+  // collections at once or no window at all: none, so the paper just goes to My Library)
+  selectedCollection(libraryID) {
+    try {
+      const chosen = Zotero.getActiveZoteroPane()?.getSelectedCollection();
+      return chosen && chosen.libraryID === libraryID && !chosen.deleted ? chosen : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  pdfBytes(file) {
+    if (typeof file.base64url !== "string" || !file.base64url) throw this.bad("file has no data");
+    const bytes = new Uint8Array(ChromeUtils.base64URLDecode(file.base64url, { padding: "ignore" }));
+    if (bytes.length < 5 || String.fromCharCode(...bytes.subarray(0, 5)) !== "%PDF-") throw this.bad("not a PDF");
+    return bytes;
+  },
+
+  // Write the bytes to a temporary file named name, give its path to use(), and clean up
+  async withTempPdf(bytes, name, use) {
+    const safe = String(name || "ReadIN.pdf").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 150);
+    const dir = PathUtils.join(Zotero.getTempDirectory().path, "readin-" + Zotero.Utilities.randomString(8));
+    await IOUtils.makeDirectory(dir);
+    const path = PathUtils.join(dir, safe.toLowerCase().endsWith(".pdf") ? safe : safe + ".pdf");
+    try {
+      await IOUtils.write(path, bytes);
+      return await use(path, safe);
+    } finally {
+      await IOUtils.remove(dir, { recursive: true, ignoreAbsent: true });
+    }
+  },
+
+  // The paper's own PDF under its item, titled and (unless the user turned that off in Zotero) named the way Zotero does it
+  importPdf(item, bytes, name) {
+    return this.withTempPdf(bytes, name, (path) => {
+      const options = { file: path, contentType: "application/pdf", title: "PDF", parentItemID: item.id };
+      try {
+        if (Zotero.Attachments.shouldAutoRenameFile(false, item.libraryID)) options.fileBaseName = Zotero.Attachments.getFileBaseNameFromItem(item);
+      } catch (e) {
+        Zotero.logError(e); // keep the name ReadIN gave it
+      }
+      return Zotero.Attachments.importFromFile(options);
+    });
+  },
+
+  // Which of these attachments is exactly this file
+  async sameFile(atts, bytes) {
+    for (const att of atts) {
+      try {
+        const path = await att.getFilePathAsync();
+        if (!path || (await IOUtils.stat(path)).size !== bytes.length) continue;
+        const theirs = await IOUtils.read(path);
+        if (theirs.every((b, i) => b === bytes[i])) return att;
+      } catch (e) {
+        Zotero.logError(e);
+      }
+    }
+    return null;
+  },
+
+  // A paper without a DOI (many Chinese and Japanese journals): the same title, and nothing that says it is another paper
+  // (another DOI, another year, another first author). Only titles of some length, so "Editorial" doesn't match every editorial.
+  async findByTitle(libraryID, csl, doi) {
+    const plain = (text) => String(text || "").replace(/<[^>]+>/g, "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const title = plain(csl.title);
+    if (title.length < (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(title) ? 6 : 15)) return null;
+    const year = String(csl.issued?.["date-parts"]?.[0]?.[0] || "");
+    const first = plain(csl.author?.[0]?.family || csl.author?.[0]?.literal);
+    const s = new Zotero.Search();
+    s.libraryID = libraryID;
+    // the longest word (or, in Chinese and Japanese, the first few characters in a row): punctuation and spaces may differ
+    const word = String(csl.title).replace(/<[^>]+>/g, " ").split(/[^\p{L}\p{N}]+/u).sort((a, b) => b.length - a.length)[0];
+    s.addCondition("title", "contains", word.slice(0, 12));
+    const items = await Zotero.Items.getAsync(await s.search());
+    return items.find((i) => {
+      if (!i.isRegularItem() || i.deleted || plain(i.getField("title")) !== title) return false;
+      const theirDoi = String(i.getField("DOI") || "").trim();
+      if (doi && theirDoi && theirDoi.toLowerCase() !== doi.toLowerCase()) return false;
+      const theirYear = (String(i.getField("date", true) || "").match(/^\d{4}/) || [""])[0].replace("0000", "");
+      if (year && theirYear && theirYear !== year) return false;
+      const c = i.getCreators()[0];
+      const theirs = c ? plain(c.lastName) : "";
+      return !first || !theirs || theirs.startsWith(first) || first.startsWith(theirs);
+    }) || null;
   },
 
   // DOIs are case-insensitive: search loosely, then compare in lower case
@@ -391,6 +524,12 @@ ReadINYidu.bridge = {
     if (!ink && (!Array.isArray(rects) || !rects.length || !rects.every((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)))) {
       throw this.bad("rects must be [[x1, y1, x2, y2], ...]");
     }
+    // v0.15.0: a highlight that runs onto the next page: the lines there, like Zotero's own reader keeps them
+    const spans = a.type === "highlight" || a.type === "underline";
+    let nextPageRects = spans ? a.nextPageRects : null;
+    if (nextPageRects && (!Array.isArray(nextPageRects) || !nextPageRects.every((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)))) {
+      throw this.bad("nextPageRects must be [[x1, y1, x2, y2], ...]");
+    }
     const paths = ink ? a.paths : null;
     if (ink && (!Array.isArray(paths) || !paths.length || paths.length > 500
       || !paths.every((p) => Array.isArray(p) && p.length >= 4 && p.length % 2 === 0 && p.length <= 20000 && p.every(Number.isFinite)))) {
@@ -412,6 +551,9 @@ ReadINYidu.bridge = {
         if (existing.deleted) {
           existing.deleted = false;
         }
+        // Not mentioned (an older ReadIN): a highlight drawn across two pages in Zotero keeps its second half when its color or
+        // comment changes. [] takes it away.
+        if (spans && nextPageRects === undefined) nextPageRects = this.keptNextPageRects(existing, pageIndex);
       }
     }
     // v0.4.1: Zotero replaces an annotation's tags with the ones we pass. ReadIN doesn't send tags yet, so editing a highlight
@@ -435,10 +577,21 @@ ReadINYidu.bridge = {
         ? { pageIndex, rects, fontSize: Number(a.fontSize) > 0 ? Number(a.fontSize) : 14, rotation: Number(a.rotation) || 0 }
         : ink
           ? { pageIndex, width, paths }
-          : { pageIndex, rects },
+          : nextPageRects && nextPageRects.length
+            ? { pageIndex, rects, nextPageRects }
+            : { pageIndex, rects },
       tags,
     });
     return { key: item.key, dateModified: Zotero.Date.sqlToISO8601(item.dateModified) };
+  },
+
+  keptNextPageRects(existing, pageIndex) {
+    try {
+      const position = JSON.parse(existing.annotationPosition);
+      return position.pageIndex === pageIndex ? position.nextPageRects : null;
+    } catch (e) {
+      return null;
+    }
   },
 
   // Deleted highlights go to Zotero's trash, so a mistake can be undone there.
@@ -488,15 +641,9 @@ ReadINYidu.bridge = {
     if (!Array.isArray(files) || !files.length || files.length > 4) throw this.bad("files must be a list of 1-4");
     const added = [];
     for (const f of files) {
-      if (!f || typeof f.base64url !== "string" || !f.base64url) throw this.bad("file has no data");
-      const name = String(f.name || "ReadIN.pdf").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 150);
-      const bytes = new Uint8Array(ChromeUtils.base64URLDecode(f.base64url, { padding: "ignore" }));
-      if (bytes.length < 5 || String.fromCharCode(...bytes.subarray(0, 5)) !== "%PDF-") throw this.bad("not a PDF");
-      const dir = PathUtils.join(Zotero.getTempDirectory().path, "readin-" + Zotero.Utilities.randomString(8));
-      await IOUtils.makeDirectory(dir);
-      const path = PathUtils.join(dir, name.toLowerCase().endsWith(".pdf") ? name : name + ".pdf");
-      try {
-        await IOUtils.write(path, bytes);
+      if (!f) throw this.bad("file has no data");
+      const bytes = this.pdfBytes(f);
+      await this.withTempPdf(bytes, f.name, async (path, name) => {
         const options = { file: path, contentType: "application/pdf", title: String(f.title || name).slice(0, 300) };
         if (paper.isRegularItem()) {
           options.parentItemID = paper.id;
@@ -508,9 +655,7 @@ ReadINYidu.bridge = {
         att.addTag(this.TAG);
         await att.saveTx();
         added.push({ key: att.key, title: att.getField("title"), filename: att.attachmentFilename });
-      } finally {
-        await IOUtils.remove(dir, { recursive: true, ignoreAbsent: true });
-      }
+      });
     }
     // Only earlier ReadIN translations under this paper may be replaced; they go to Zotero's trash.
     const mine = new Map(this.translationsUnder(paper).map((a) => [a.key, a]));
@@ -520,10 +665,15 @@ ReadINYidu.bridge = {
   },
 
   // Open an attachment in Zotero's own reader and bring Zotero to the front.
+  // v0.15.0: a paper (not its PDF) is selected in the library instead ("Show in Zotero" after ReadIN added it).
   async open({ key }) {
     const att = ReadINYidu.item(key);
-    if (!ReadINYidu.isPDF(att)) throw this.bad("not a PDF attachment");
-    await Zotero.Reader.open(att.id);
+    if (att.isRegularItem()) {
+      await Zotero.getActiveZoteroPane()?.selectItem(att.id);
+    } else {
+      if (!ReadINYidu.isPDF(att)) throw this.bad("not a PDF attachment");
+      await Zotero.Reader.open(att.id);
+    }
     try {
       Zotero.getMainWindow()?.focus();
     } catch (e) {

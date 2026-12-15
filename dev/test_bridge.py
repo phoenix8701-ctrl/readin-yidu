@@ -36,7 +36,7 @@ def main():
 
         print("who may connect")
         status, body = z.call("GET", "/readin/ping")
-        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 12 and body.get("update") is True, body)
+        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 13 and body.get("update") is True, body)
         check("answer allows that page (CORS)", z.last_headers.get("Access-Control-Allow-Origin") == "https://beta.anqapdf.app", z.last_headers)
         for origin in ["https://cn-beta.anqapdf.app", "https://readin.cc"]:
             status, _ = z.call("GET", "/readin/ping", origin=origin)
@@ -324,7 +324,7 @@ def main():
 
         print("notes with live citations (v0.5.0)")
         status, body = z.call("GET", "/readin/ping")
-        check("api 12 (v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 12, body)
+        check("api 13 (v0.15.0 papers with their PDF, two-page highlights; v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 13, body)
         # a ReadIN highlight with the page number printed on the paper
         status, body = z.call("POST", "/readin/annotations/save", {
             "attachmentKey": notes["pdf"],
@@ -684,6 +684,99 @@ def main():
         check("no title refused", status == 400, (status, body))
         status, _ = z.call("POST", "/readin/add", {"doi": "10.5555/evil-1", "csl": {"title": "Spam"}}, origin="https://evil.example.org")
         check("other website can't add", status == 403, status)
+
+        print("adding a paper with the PDF ReadIN already has (v0.15.0)")
+        pdf_bytes = (TEST_PDFS / "长文档测试-20页.pdf").read_bytes()
+        other_bytes = (TEST_PDFS / "中文测试-城市绿地.pdf").read_bytes()
+        b64 = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip("=")
+        # the pane that says which collection is selected: a stand-in, so the test doesn't depend on the window
+        z.eval(f"""Zotero.__pane = Zotero.getActiveZoteroPane;
+          Zotero.__picked = [];
+          Zotero.__selected = Zotero.Collections.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{plain["collection"]}");
+          Zotero.getActiveZoteroPane = () => ({{ getSelectedCollection: () => {{ if (Zotero.__selected === "many") throw new Error("several"); return Zotero.__selected; }},
+            selectItem: async (id) => {{ Zotero.__picked.push(Zotero.Items.get(id).key); }} }});
+          Zotero.__readinYidu.lastFind = null; return true;""")
+
+        def look(key):
+            return z.eval(f"""const item = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{key}");
+              if (!item) return null;
+              const atts = Zotero.Items.get(item.getAttachments());
+              const out = [];
+              for (const a of atts) {{ const path = await a.getFilePathAsync(); out.push({{ key: a.key, title: a.getField("title"), name: a.attachmentFilename, type: a.attachmentContentType, size: (await IOUtils.stat(path)).size, tags: a.getTags().map((t) => t.tag) }}); }}
+              return {{ title: item.getField("title"), doi: item.getField("DOI"), journal: item.getField("publicationTitle"), date: item.getField("date"), url: item.getField("url"),
+                creators: item.getCreatorsJSON(), collections: item.getCollections().map((id) => Zotero.Collections.get(id).key), atts: out }};""")
+
+        count = lambda: z.eval("const s = new Zotero.Search(); s.libraryID = Zotero.Libraries.userLibraryID; s.addCondition('itemType', 'isNot', 'annotation'); return (await s.search()).length;")
+        web = {"type": "article-journal", "title": "Reading on the Web", "container-title": "Journal of Browsers", "URL": "https://example.org/a", "author": [{"family": "Okada", "given": "Mei"}],
+               "issued": {"date-parts": [[2024]]}}
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/web.1", "csl": web, "selected": True, "file": {"name": "Reading on the Web.pdf", "base64url": b64(pdf_bytes)}})
+        web_key, web_pdf = body.get("key", ""), body.get("pdf", "")
+        got = look(web_key)
+        check("item and PDF both saved", status == 200 and body.get("exists") is False and body.get("added") is True and body.get("same") is True and got and got["title"] == "Reading on the Web"
+              and got["doi"] == "10.5555/web.1" and got["url"] == "https://example.org/a" and [a["key"] for a in got["atts"]] == [web_pdf] and got["atts"][0]["size"] == len(pdf_bytes), (status, body, got))
+        check("the PDF is titled and named like Zotero does it, no ReadIN tag", got["atts"][0]["title"] == "PDF" and got["atts"][0]["type"] == "application/pdf"
+              and "Okada" in got["atts"][0]["name"] and "2024" in got["atts"][0]["name"] and got["atts"][0]["tags"] == [], got["atts"])
+        check("in the collection selected in Zotero, and says its name", got["collections"] == [plain["collection"]] and body.get("collection") is True and body.get("collectionName") in ("论文", "方法"), (body, got["collections"]))
+        check("Zotero isn't asked to find a PDF (we have it)", z.eval("return Zotero.__readinYidu.lastFind") is None)
+        status, listed = z.call("GET", "/readin/item?key=" + web_pdf)
+        check("it opens like any other paper (/readin/item by its PDF)", status == 200 and listed.get("pdf", {}).get("key") == web_pdf, (status, listed))
+        before = count()
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/WEB.1", "csl": web, "selected": True, "file": {"name": "x.pdf", "base64url": b64(pdf_bytes)}})
+        check("the same paper again: nothing added, says it is the same file", status == 200 and body.get("exists") is True and body.get("same") is True and body.get("pdf") == web_pdf and body.get("added") is False and count() == before, (status, body))
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/web.1", "csl": web, "file": {"name": "x.pdf", "base64url": b64(other_bytes)}})
+        check("another version of its PDF: Zotero's own PDF is left alone", status == 200 and body.get("exists") is True and body.get("same") is False and body.get("pdf") == web_pdf and count() == before, (status, body))
+        bare = next(i for i in z.eval("return Zotero.Items.getAll(Zotero.Libraries.userLibraryID, true).then((all) => all.filter((i) => i.isRegularItem() && i.getField('DOI') === '10.5555/no-near-123').map((i) => i.key))"))
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/no-near-123", "csl": {"title": "Something Else"}, "selected": True, "file": {"name": "x.pdf", "base64url": b64(other_bytes)}})
+        got = look(bare)
+        check("already there without a PDF: the PDF is added, the item isn't changed or moved", status == 200 and body.get("exists") is True and body.get("added") is True and body.get("key") == bare and got["title"] == "A Paper Without a Home"
+              and got["collections"] == [] and [a["key"] for a in got["atts"]] == [body.get("pdf")], (status, body, got))
+        zh = {"type": "article-journal", "title": "数字人文视角下的古籍整理与利用", "container-title": "图书情报工作", "author": [{"family": "李", "given": "明"}], "issued": {"date-parts": [[2022]]}}
+        z.eval("Zotero.__selected = 'many'; return true;")
+        status, body = z.call("POST", "/readin/add", {"csl": zh, "selected": True, "file": {"name": "古籍.pdf", "base64url": b64(other_bytes)}})
+        zh_key = body.get("key", "")
+        got = look(zh_key)
+        check("no DOI (a Chinese journal): saved with title, author, journal; several collections selected -> My Library", status == 200 and body.get("exists") is False and got and got["title"] == zh["title"] and got["journal"] == "图书情报工作"
+              and got["doi"] == "" and got["creators"][0]["lastName"] == "李" and got["collections"] == [] and body.get("collection") is False and body.get("collectionName") == "" and len(got["atts"]) == 1, (status, body, got))
+        before = count()
+        status, body = z.call("POST", "/readin/add", {"csl": {**zh, "title": "数字人文视角下的古籍整理与利用 "}, "file": {"name": "古籍.pdf", "base64url": b64(other_bytes)}})
+        check("no DOI, same title, author and year: already there", status == 200 and body.get("exists") is True and body.get("key") == zh_key and body.get("same") is True and count() == before, (status, body))
+        status, body = z.call("POST", "/readin/add", {"csl": {**zh, "issued": {"date-parts": [[2019]]}}, "file": {"name": "古籍.pdf", "base64url": b64(other_bytes)}})
+        check("same title, another year: another paper", status == 200 and body.get("exists") is False and body.get("key") != zh_key, (status, body))
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/zh.1", "csl": {**zh, "DOI": "10.5555/zh.1"}, "file": {"name": "古籍.pdf", "base64url": b64(other_bytes)}})
+        check("we know its DOI, Zotero's copy has none: same paper, not added twice", status == 200 and body.get("exists") is True and body.get("key") == zh_key, (status, body))
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/other.9", "csl": {**web, "DOI": "10.5555/other.9"}, "file": {"name": "x.pdf", "base64url": b64(pdf_bytes)}})
+        check("same title but both have a DOI and they differ: another paper", status == 200 and body.get("exists") is False, (status, body))
+        before = count()
+        status, body = z.call("POST", "/readin/add", {"csl": zh, "file": {"name": "x.pdf", "base64url": b64(b"<html>Please sign in</html>")}})
+        check("not a PDF: refused, nothing written", status == 400 and count() == before, (status, body))
+        status, body = z.call("POST", "/readin/add", {"csl": {}, "file": {"name": "x.pdf", "base64url": b64(pdf_bytes)}})
+        check("no DOI and no title: refused", status == 400 and count() == before, (status, body))
+        z.eval("Zotero.__import = Zotero.Attachments.importFromFile; Zotero.Attachments.importFromFile = async () => { throw new Error('disk full'); }; return true;")
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/disk.1", "csl": {"title": "The Disk Was Full"}, "file": {"name": "x.pdf", "base64url": b64(pdf_bytes)}})
+        check("the PDF can't be written: no item left behind without it", status >= 400 and count() == before, (status, body, before, count()))
+        z.eval("Zotero.Attachments.importFromFile = Zotero.__import; return true;")
+        left = z.eval("const out = []; for (const c of await IOUtils.getChildren(Zotero.getTempDirectory().path)) if (/readin-/.test(c)) out.push(c); return out;")
+        check("no temporary files left", left == [], left)
+        two = z.eval("""const add = () => Zotero.__readinYidu.bridge.oneAtATime(() => Zotero.__readinYidu.bridge.addPaper({ doi: "10.5555/twice.1", csl: { title: "Added From Two Tabs" } }));
+          const [a, b] = await Promise.all([add(), add()]); return [a.key === b.key, a.exists, b.exists];""")
+        check("two tabs adding it at the same moment: one item", two == [True, False, True], two)
+        status, body = z.call("POST", "/readin/open", {"key": web_key})
+        check("show in Zotero: an item is selected in the library", status == 200 and z.eval("return Zotero.__picked") == [web_key], (status, body))
+        z.eval("Zotero.getActiveZoteroPane = Zotero.__pane; return true;")
+
+        print("a highlight that runs onto the next page (v0.15.0)")
+        lines = [[60, 60, 300, 72], [60, 46, 300, 58]]
+        over = [[60, 700, 200, 712]]
+        status, body = z.call("POST", "/readin/annotations/save", {"attachmentKey": web_pdf, "annotation": {"type": "highlight", "text": "across two pages", "color": "#ffd400", "pageIndex": 0, "rects": lines, "nextPageRects": over, "top": 700}})
+        cross = body.get("key", "")
+        place = lambda key: next((a["position"] for a in z.call("GET", "/readin/annotations?key=" + web_pdf)[1]["annotations"] if a["key"] == key), None)
+        check("drawn on both pages (nextPageRects, like Zotero's own)", status == 200 and place(cross) == {"pageIndex": 0, "rects": lines, "nextPageRects": over}, (status, body, place(cross)))
+        z.call("POST", "/readin/annotations/save", {"attachmentKey": web_pdf, "annotation": {"key": cross, "type": "highlight", "text": "across two pages", "comment": "hm", "color": "#5fb236", "pageIndex": 0, "rects": lines}})
+        check("an older ReadIN changes its color: the second half stays", place(cross).get("nextPageRects") == over, place(cross))
+        z.call("POST", "/readin/annotations/save", {"attachmentKey": web_pdf, "annotation": {"key": cross, "type": "highlight", "text": "one page", "color": "#5fb236", "pageIndex": 0, "rects": lines, "nextPageRects": []}})
+        check("shortened to one page: the second half goes", "nextPageRects" not in place(cross), place(cross))
+        status, _ = z.call("POST", "/readin/annotations/save", {"attachmentKey": web_pdf, "annotation": {"type": "highlight", "text": "x", "pageIndex": 0, "rects": lines, "nextPageRects": [["a", 1, 2, 3]]}})
+        check("bad second half refused", status == 400, status)
 
         print("turning the plugin off removes the doors")
         z.eval("""

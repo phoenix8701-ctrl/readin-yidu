@@ -1,5 +1,21 @@
 # 更新记录
 
+## 0.15.0 · 2026-12-15 · Papers opened from the web go into Zotero with their PDF; highlights across two pages
+
+A ReadIN user on Xiaohongshu (ReadIN requirements 951, 952): papers opened with ReadIN's browser extension should end up in Zotero
+the way Zotero's own connector does it, and a highlight that runs onto the next page should be there on both pages.
+
+- `/readin/add` also takes the PDF ReadIN already has (`{ file: { name, base64url } }`), so a new item comes with its PDF.
+  It goes into the collection selected in Zotero (`{ selected: true }`), or the library itself when nothing is selected.
+- No doubles: the paper is looked up by DOI, or by title, year and first author when there is no DOI. Already there without a PDF →
+  the PDF is added to that item. Already there with the same PDF → nothing changes. There with another PDF → left alone; the answer
+  says which PDF it has. If the PDF can't be added to a new item, the new item is taken back.
+- Adding runs one paper at a time, so two ReadIN tabs can't add the same paper twice.
+- Highlights and underlines that run onto the next page: the second half (`nextPageRects`, Zotero's own way) is written and read.
+- `/readin/open` also accepts a regular item: it is shown in the library.
+- Local API 13; no new permissions. Older ReadIN pages keep working as before.
+- Tested on Zotero 10.0.10. Not tested on Zotero 7 to 9 this time (no new Zotero functions are used).
+
 ## 0.14.0 · 2026-12-14 · Works on Zotero 7 too
 
 Some ReadIN users are still on Zotero 7 (a Windows · Edge user on 12-14), and the plugin wouldn't install there: its minimum was
