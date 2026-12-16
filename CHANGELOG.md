@@ -14,7 +14,8 @@ the way Zotero's own connector does it, and a highlight that runs onto the next 
 - Highlights and underlines that run onto the next page: the second half (`nextPageRects`, Zotero's own way) is written and read.
 - `/readin/open` also accepts a regular item: it is shown in the library.
 - Local API 13; no new permissions. Older ReadIN pages keep working as before.
-- Tested on Zotero 10.0.10. Not tested on Zotero 7 to 9 this time (no new Zotero functions are used).
+- Tested on Zotero 10.0.10 and, the day after the release, on Zotero 7.0.32: all plugin tests pass on both, plus ReadIN's seven
+  Zotero groups on 7.0.32. Not tested on Zotero 8 and 9 this time (no new Zotero functions are used).
 
 ## 0.14.0 · 2026-12-14 · Works on Zotero 7 too
 
