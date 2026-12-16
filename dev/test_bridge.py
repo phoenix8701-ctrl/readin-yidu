@@ -5,6 +5,7 @@
 
 import base64
 import json
+import os
 import re
 import sys
 import time
@@ -524,6 +525,74 @@ def main():
         check("refuse something that is not a PDF", status == 400, (status, body))
         status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "files": []})
         check("refuse an empty list", status == 400, (status, body))
+
+        # v0.16.0 (ReadIN requirement 979): Zotero says so too, when the person is looking at Zotero
+        print("a note in the corner when a translation is saved (v0.16.0)")
+        listed_before = [i["key"] for i in z.call("GET", f"/readin/translations?key={notes['item']}")[1]["items"]]
+        z.eval("""
+          const S = Zotero.__readinYidu.saved;
+          globalThis.__front = S.inFront; S.close(); S.waiting = []; S.shown = [];
+          Zotero.__front = false; S.inFront = () => Zotero.__front; S.SHOW_MS = 2500; return 1;
+        """)
+        state = """
+          const S = Zotero.__readinYidu.saved; const w = [...Services.wm.getEnumerator("alert:alert")].filter((x) => !x.closed);
+          return { waiting: S.waiting.map((x) => x.text), shown: S.shown, watching: S.watching.size, windows: w.length,
+            text: w.map((x) => x.document.getElementById("zotero-progress-text-box")?.textContent ?? ""),
+            head: w.map((x) => x.document.querySelector("#zotero-progress-text-headline label")?.getAttribute("value") ?? "") };
+        """
+        two = [{"name": "Notes（中文译文）.pdf", "title": "Notes（中文译文）", "base64url": b64}, {"name": "Notes（中英对照）.pdf", "title": "Notes（中英对照）", "base64url": b64}]
+        status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "replace": listed_before, "files": two})
+        got = z.eval(state)
+        check("saved while the person is elsewhere: nothing pops up yet, one line is kept for the two files", status == 200 and got["windows"] == 0 and len(got["waiting"]) == 1 and got["watching"] >= 1, (status, got))
+        status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "replace": [i["key"] for i in body["items"]], "files": two})
+        check("saved again before they came: still one line", len(z.eval(state)["waiting"]) == 1)
+        z.eval("""Zotero.__front = true; const win = Zotero.getMainWindow(); win.dispatchEvent(new win.Event("activate")); await Zotero.Promise.delay(1500); return 1""")
+        got = z.eval(state)
+        check("they come to Zotero: it says which ones and under which paper, once", got["windows"] == 1 and len(got["shown"]) == 1 and "中文译文" in got["shown"][0] and "中英对照" in got["shown"][0]
+              and "Notes on Reading" in got["shown"][0] and got["shown"][0] in got["text"][0] and got["head"][0].startswith("ReadIN") and not got["waiting"] and got["watching"] == 0, got)
+        time.sleep(3)
+        check("it goes away by itself", z.eval(state)["windows"] == 0, z.eval(state))
+        status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "replace": [i["key"] for i in body["items"]], "files": two[1:]})
+        time.sleep(1)
+        got = z.eval(state)
+        check("already in Zotero: said right away", got["windows"] == 1 and "中英对照" in got["shown"][0] and "中文译文" not in got["shown"][0], got)
+        said = z.eval("""
+          const S = Zotero.__readinYidu.saved;
+          const paper = (title, regular = true) => ({ getField: () => title, isRegularItem: () => regular });
+          const files = [{ title: "A（中文译文）" }, { title: "A（中英对照）" }];
+          return [S.text(paper("Short one"), files, "zh-CN"), S.text(paper("Short one"), files, "zh-TW"), S.text(paper("Short one"), [{ title: "A (translation)" }], "en-US"),
+            S.text(paper("Short one"), files, "ja-JP"), S.text(paper("Short one"), [{ title: "A（对照）" }], "ko-KR"), S.text(paper("Short one", false), files, "zh-CN"),
+            S.text(paper("Short one"), [{ title: "no brackets" }], "zh-CN"),
+            S.text(paper("Effects of <i>Escherichia coli</i> on the long-term memory of readers who annotate"), files, "zh-CN"),
+            S.text(paper("城市绿地与居民健康的关系研究以某某市为例的长期追踪调查和若干政策建议汇总"), files, "zh-CN")];
+        """)
+        check("words in each language; long titles cut, tags in titles left out", said == [
+            "中文译文、中英对照存好了，在「Short one」下面", "中文译文、中英对照存好了，在「Short one」下面", "Saved under “Short one”: translation",
+            "「Short one」の下に保存しました：中文译文、中英对照", "“Short one” 아래에 저장했습니다: 对照", "中文译文、中英对照存好了，在「Short one」旁边",
+            "译文 PDF存好了，在「Short one」下面", "中文译文、中英对照存好了，在「Effects of Escherichia coli on the long-term…」下面",
+            "中文译文、中英对照存好了，在「城市绿地与居民健康的关系研究以某某市为例的长期追…」下面"], said)
+        if os.environ.get("YIDU_SHOT"):
+            z.eval("""
+              const S = Zotero.__readinYidu.saved; S.close(); S.SHOW_MS = 60000;
+              const real = Zotero.locale; Zotero.locale = "zh-CN";
+              S.note(Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "KEY"), [{ title: "Notes（中英对照）" }]);
+              Zotero.locale = real; await Zotero.Promise.delay(1500);
+              const w = [...Services.wm.getEnumerator("alert:alert")].find((x) => !x.closed);
+              const bitmap = await w.browsingContext.currentWindowGlobal.drawSnapshot(new w.DOMRect(0, 0, w.innerWidth, w.innerHeight), 2, "rgb(255,255,255)");
+              const c = new w.OffscreenCanvas(bitmap.width, bitmap.height); c.getContext("2d").drawImage(bitmap, 0, 0);
+              await IOUtils.write("OUT", new Uint8Array(await (await c.convertToBlob()).arrayBuffer())); S.close(); return 1;
+            """.replace("KEY", notes["item"]).replace("OUT", os.environ["YIDU_SHOT"]))
+        # several files, one goes wrong half-way: none of them stays
+        before = sorted(i["key"] for i in z.call("GET", f"/readin/translations?key={notes['item']}")[1]["items"])
+        z.eval("""
+          const A = Zotero.Attachments; const real = A.importFromFile; let n = 0;
+          A.importFromFile = function (...args) { n += 1; if (n === 2) { A.importFromFile = real; throw new Error("disk full"); } return real.apply(this, args); }; return 1;
+        """)
+        status, body = z.call("POST", "/readin/attach", {"parentKey": notes["item"], "files": two})
+        after = sorted(i["key"] for i in z.call("GET", f"/readin/translations?key={notes['item']}")[1]["items"])
+        check("the second of two files fails: the first isn't left behind, so saving again makes no doubles", status == 500 and before == after, (status, body, before, after))
+        z.eval("const S = Zotero.__readinYidu.saved; S.close(); S.waiting = []; return 1")
+        newer = after
         status, body = z.call("POST", "/readin/open", {"key": newer[0] if newer else ""})
         check("open in Zotero's reader", status == 200 and body.get("ok") is True, (status, body))
 

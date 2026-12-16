@@ -651,27 +651,36 @@ ReadINYidu.bridge = {
     const paper = this.paperOf(parentKey);
     if (!Array.isArray(files) || !files.length || files.length > 4) throw this.bad("files must be a list of 1-4");
     const added = [];
-    for (const f of files) {
-      if (!f) throw this.bad("file has no data");
-      const bytes = this.pdfBytes(f);
-      await this.withTempPdf(bytes, f.name, async (path, name) => {
-        const options = { file: path, contentType: "application/pdf", title: String(f.title || name).slice(0, 300) };
-        if (paper.isRegularItem()) {
-          options.parentItemID = paper.id;
-        } else {
-          options.libraryID = Y.libraryID();
-          options.collections = paper.getCollections();
-        }
-        const att = await Zotero.Attachments.importFromFile(options);
-        att.addTag(this.TAG);
-        await att.saveTx();
-        added.push({ key: att.key, title: att.getField("title"), filename: ReadINYidu.fileName(att) });
-      });
+    const saved = [];
+    try {
+      for (const f of files) {
+        if (!f) throw this.bad("file has no data");
+        const bytes = this.pdfBytes(f);
+        await this.withTempPdf(bytes, f.name, async (path, name) => {
+          const options = { file: path, contentType: "application/pdf", title: String(f.title || name).slice(0, 300) };
+          if (paper.isRegularItem()) {
+            options.parentItemID = paper.id;
+          } else {
+            options.libraryID = Y.libraryID();
+            options.collections = paper.getCollections();
+          }
+          const att = await Zotero.Attachments.importFromFile(options);
+          saved.push(att);
+          att.addTag(this.TAG);
+          await att.saveTx();
+          added.push({ key: att.key, title: att.getField("title"), filename: ReadINYidu.fileName(att) });
+        });
+      }
+    } catch (e) {
+      // v0.16.0: all or none. ReadIN offers "Save again" after an error, and the ones already in would be there twice.
+      for (const att of saved) await att.eraseTx().catch((err) => Zotero.logError(err));
+      throw e;
     }
     // Only earlier ReadIN translations under this paper may be replaced; they go to Zotero's trash.
     const mine = new Map(this.translationsUnder(paper).map((a) => [a.key, a]));
     const ids = (Array.isArray(replace) ? replace : []).map((k) => mine.get(k)).filter((a) => a && !added.some((x) => x.key === a.key)).map((a) => a.id);
     if (ids.length) await Zotero.Items.trashTx(ids);
+    Y.saved.note(paper, added); // v0.16.0: say so in Zotero too
     return { items: added, trashed: ids.length };
   },
 

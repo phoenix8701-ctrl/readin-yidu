@@ -31,6 +31,24 @@ ReadINYidu = {
   TRANSLATION_TAG: "ReadIN 译文", // the tag on translated PDFs ReadIN saves back (same as ReadINBridge.TAG)
   STRINGS: {
     open: { zh: "在 ReadIN 打开", tw: "在 ReadIN 中開啟", ja: "ReadIN で開く", ko: "ReadIN에서 열기", en: "Open in ReadIN" },
+    // v0.16.0: the note in the corner after ReadIN saved translated PDFs (saved.js)
+    name: { zh: "ReadIN 译读", tw: "ReadIN 译读", ja: "ReadIN", ko: "ReadIN", en: "ReadIN" },
+    savedUnder: {
+      zh: "{kind}存好了，在「{paper}」下面",
+      tw: "{kind}存好了，在「{paper}」下面",
+      ja: "「{paper}」の下に保存しました：{kind}",
+      ko: "“{paper}” 아래에 저장했습니다: {kind}",
+      en: "Saved under “{paper}”: {kind}",
+    },
+    // a PDF that isn't under a paper in Zotero: the translation goes next to it
+    savedBeside: {
+      zh: "{kind}存好了，在「{paper}」旁边",
+      tw: "{kind}存好了，在「{paper}」旁邊",
+      ja: "「{paper}」の隣に保存しました：{kind}",
+      ko: "“{paper}” 옆에 저장했습니다: {kind}",
+      en: "Saved next to “{paper}”: {kind}",
+    },
+    translatedPdf: { zh: "译文 PDF", tw: "譯文 PDF", ja: "訳文 PDF", ko: "번역 PDF", en: "translated PDF" },
   },
 
   // v0.4.0: "Open in ReadIN" opens the browser you actually use ReadIN in, not just the computer's default browser
@@ -63,6 +81,7 @@ ReadINYidu = {
     if (Zotero.__readinYidu === this) delete Zotero.__readinYidu;
     this.updater.stop();
     this.ui.stop();
+    this.saved.stop();
     this.bridge.stop();
   },
 

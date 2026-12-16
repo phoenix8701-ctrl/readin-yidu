@@ -1,5 +1,21 @@
 # 更新记录
 
+## 0.16.0 · 2026-12-16 · Zotero says so when a translation has been saved
+
+A ReadIN user on Windows (12-16, ReadIN requirement 979) kept getting stuck saving the side-by-side PDF back: they clicked "Save to
+Zotero", went to Zotero to look, and found nothing. ReadIN stopped working while its page was hidden (fixed in ReadIN itself the same
+day); this is the other half: hearing about it in the place where people go to look.
+
+- When ReadIN has put translated PDFs under a paper, a small note appears in the corner of Zotero for 8 seconds:
+  「中英对照存好了，在「…」下面」. It uses Zotero's own little window (`Zotero.ProgressWindow`), in Zotero's language (Chinese, Traditional
+  Chinese, Japanese, Korean, English). One save = one line, however many files.
+- Not looking at Zotero at that moment? The note waits and appears when you come to Zotero. Up to four papers in one note.
+- It never takes the keyboard from what you are typing, and if it can't be shown, the save itself is unaffected.
+- Saving several files at once is now all or none: if one can't be saved, the ones already in are taken back, so ReadIN's
+  "Save again" doesn't leave doubles.
+- Same local API (13), no new permissions.
+- Tested on Zotero 10.0.10. Not tested on Zotero 7, 8 and 9 this time (no Zotero functions newer than Zotero 7 are used).
+
 ## 0.15.1 · 2026-12-16 · One odd file path no longer hides every paper
 
 A ReadIN user on a Mac (12-16): Zotero connected every time, but none of their papers showed up in ReadIN.

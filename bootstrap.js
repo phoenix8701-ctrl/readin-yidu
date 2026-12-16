@@ -7,7 +7,7 @@ function uninstall() {}
 
 async function startup({ id, version, rootURI }) {
   await Zotero.initializationPromise;
-  for (const file of ["yidu.js", "bridge.js", "ui.js", "updater.js"]) {
+  for (const file of ["yidu.js", "bridge.js", "ui.js", "saved.js", "updater.js"]) {
     Services.scriptloader.loadSubScript(rootURI + "src/" + file);
   }
   ReadINYidu.startup({ id, version, rootURI });
@@ -21,7 +21,9 @@ function shutdown() {
 // Zotero 7 only: put "Open in ReadIN" in the item menu of a main window (Zotero 8+ uses MenuManager: these do nothing there).
 function onMainWindowLoad({ window }) {
   ReadINYidu?.ui?.addToWindow(window);
+  ReadINYidu?.saved?.addToWindow(window); // v0.16.0: "saved" not said yet (see saved.js)
 }
 function onMainWindowUnload({ window }) {
   ReadINYidu?.ui?.removeFromWindow(window);
+  ReadINYidu?.saved?.removeFromWindow(window);
 }
