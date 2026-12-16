@@ -629,6 +629,35 @@ def main():
         shown = z.eval(menu_js.replace(f"selectItem({pdf_item[0]})", f"selectItem({book[2]})"))
         check("right-click a paper with only an EPUB: 在 ReadIN 打开", shown == ["在 ReadIN 打开"], shown)
 
+        print("a linked file whose path this computer can't read (v0.15.1)")
+        before = z.call("GET", "/readin/items")[1]["items"]
+        odd = z.eval(r"""
+          const lib = Zotero.Libraries.userLibraryID; const out = [];
+          for (const [title, path] of [["A Windows path", "D:\\论文\\某篇.pdf"], ["A network drive", "\\\\nas\\papers\\x.pdf"], ["A bare path", "papers/y.pdf"]]) {
+            const paper = new Zotero.Item("journalArticle"); paper.libraryID = lib; paper.setField("title", title); await paper.saveTx();
+            const att = new Zotero.Item("attachment"); att.libraryID = lib; att.parentID = paper.id; att.attachmentLinkMode = Zotero.Attachments.LINK_MODE_LINKED_FILE;
+            att.attachmentContentType = "application/pdf"; att.setField("title", "PDF"); att.attachmentPath = path; await att.saveTx();
+            let throws = false; try { att.attachmentFilename; } catch (e) { throws = true; }
+            out.push([paper.key, att.key, throws]);
+          }
+          return out;""")
+        check("Zotero itself throws for these file names", all(row[2] for row in odd), odd)
+        status, body = z.call("GET", "/readin/items")
+        listed = {x["key"]: x for x in body.get("items", [])}
+        check("the list still has every paper, the odd ones too", status == 200 and len(listed) == len(before) + 3 and "skipped" not in body, (status, len(before), len(listed), body.get("error")))
+        check("their file names come from the end of the path", [listed[row[0]]["pdfs"][0]["filename"] for row in odd if row[0] in listed] == ["某篇.pdf", "x.pdf", "y.pdf"], [listed.get(row[0], {}).get("pdfs") for row in odd])
+        status, body = z.call("GET", f"/readin/item?key={odd[0][1]}")
+        check("one of them asked for by itself: answered, not an error", status == 200 and body["pdf"]["filename"] == "某篇.pdf", (status, body))
+        status, body = z.call("GET", f"/readin/file?key={odd[0][1]}")
+        check("its PDF: 404, not on this computer", status == 404 and "not on this computer" in body.get("error", ""), (status, body))
+        z.eval(f"""const b = Zotero.__readinYidu.bridge; Zotero.__describe = b.describe;
+          b.describe = function (item) {{ if (item.key === "{odd[1][0]}") throw new Error("broken on purpose"); return Zotero.__describe.call(this, item); }}; return true;""")
+        status, body = z.call("GET", "/readin/items")
+        keys = [x["key"] for x in body.get("items", [])]
+        check("a paper that can't be described is left out, the others stay, and the answer says so", status == 200 and len(keys) == len(before) + 2 and odd[1][0] not in keys and body.get("skipped") == 1, (status, len(keys), body.get("skipped"), body.get("error")))
+        z.eval("Zotero.__readinYidu.bridge.describe = Zotero.__describe; delete Zotero.__describe; return true;")
+        z.eval(f"""for (const key of {json.dumps([row[0] for row in odd])}) await Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, key).eraseTx(); return true;""")
+
         print("rename a paper from ReadIN (v0.8.0)")
         plain = seeded["A Paper Without Its PDF"]
         z.eval(f'''const item = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{plain['item']}");

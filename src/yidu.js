@@ -128,6 +128,17 @@ ReadINYidu = {
     return item;
   },
 
+  // v0.15.1: Zotero's attachmentFilename throws for a linked file whose path this computer can't read (D:\papers\x.pdf or
+  // \\nas\x.pdf on a Mac, a bare papers/x.pdf), as happens in a library synced from another computer. One such attachment made
+  // the whole list of papers fail. Take the last part of the path instead.
+  fileName(att) {
+    try {
+      return att.attachmentFilename;
+    } catch (e) {
+      return String(att.attachmentPath || "").split(/[/\\]/).pop();
+    }
+  },
+
   isPDF(item) {
     return item.isAttachment() && item.attachmentContentType === "application/pdf";
   },
@@ -155,7 +166,7 @@ ReadINYidu = {
     if (pdfs.length < 2) return pdfs.map((att) => ({ att, si: false }));
     const ctx = this.supplementContext(item);
     const list = pdfs.map((att) => ({ att, translation: this.isTranslation(att), si: false }));
-    for (const p of list) p.si = !p.translation && this.looksSupplement(`${p.att.getField("title")} | ${p.att.attachmentFilename}`, ctx);
+    for (const p of list) p.si = !p.translation && this.looksSupplement(`${p.att.getField("title")} | ${this.fileName(p.att)}`, ctx);
     const rank = (p) => (p.translation ? 2 : p.si ? 1 : 0);
     const url = String(item.getField("url") || "");
     const fromUrl = (p) => (url && p.att.getField("url") === url ? 0 : 1);

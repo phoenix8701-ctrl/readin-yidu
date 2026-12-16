@@ -177,9 +177,9 @@ ReadINYidu.bridge = {
       // translation: a translated PDF ReadIN saved back (v0.11.1; listed after the paper's own PDFs)
       // si (v0.13.2, always true or false): looks like supplementary material, listed after the article; ReadIN takes a boolean
       // here to mean this plugin already put the article first
-      pdfs: Y.sortedPdfs(item).map(({ att: a, si }) => ({ key: a.key, filename: a.attachmentFilename, linkMode: a.attachmentLinkMode, si, ...(Y.isTranslation(a) ? { translation: true } : {}) })),
-      snapshots: Y.snapshotsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })),
-      epubs: Y.epubsOf(item).map((a) => ({ key: a.key, filename: a.attachmentFilename })), // v0.13.0
+      pdfs: Y.sortedPdfs(item).map(({ att: a, si }) => ({ key: a.key, filename: ReadINYidu.fileName(a), linkMode: a.attachmentLinkMode, si, ...(Y.isTranslation(a) ? { translation: true } : {}) })),
+      snapshots: Y.snapshotsOf(item).map((a) => ({ key: a.key, filename: ReadINYidu.fileName(a) })),
+      epubs: Y.epubsOf(item).map((a) => ({ key: a.key, filename: ReadINYidu.fileName(a) })), // v0.13.0
       ...this.styleTags(item),
     };
   },
@@ -233,7 +233,18 @@ ReadINYidu.bridge = {
     }
     // Standalone PDFs (no parent item) count as papers too; so do standalone EPUBs (v0.13.0).
     items = items.filter((i) => i.isRegularItem() || ((Y.isPDF(i) || Y.isEPUB(i)) && i.isTopLevelItem()));
-    return { items: items.map((i) => this.describe(i)) };
+    // v0.15.1: a paper Zotero can't describe is left out instead of failing the whole list; "skipped" says how many
+    const out = [];
+    let skipped = 0;
+    for (const item of items) {
+      try {
+        out.push(this.describe(item));
+      } catch (e) {
+        skipped++;
+        Zotero.logError(e);
+      }
+    }
+    return { items: out, ...(skipped ? { skipped } : {}) };
   },
 
   // key may be a paper, one of its PDFs, (v0.13.0) one of its EPUBs or (v0.7.0) one of its web snapshots. "pdf" is the PDF to open;
@@ -249,9 +260,9 @@ ReadINYidu.bridge = {
     const snapshot = Y.isSnapshot(item) ? item : asked || pdf || epub ? null : Y.snapshotsOf(paper)[0] || null;
     return {
       item: this.describe(paper),
-      pdf: pdf && { key: pdf.key, filename: pdf.attachmentFilename },
-      epub: epub && { key: epub.key, filename: epub.attachmentFilename },
-      snapshot: snapshot && { key: snapshot.key, filename: snapshot.attachmentFilename },
+      pdf: pdf && { key: pdf.key, filename: ReadINYidu.fileName(pdf) },
+      epub: epub && { key: epub.key, filename: ReadINYidu.fileName(epub) },
+      snapshot: snapshot && { key: snapshot.key, filename: ReadINYidu.fileName(snapshot) },
     };
   },
 
@@ -492,7 +503,7 @@ ReadINYidu.bridge = {
       throw e;
     }
     const bytes = await IOUtils.read(path);
-    return { key, filename: att.attachmentFilename, size: bytes.length, base64url: ChromeUtils.base64URLEncode(bytes, { pad: false }) };
+    return { key, filename: ReadINYidu.fileName(att), size: bytes.length, base64url: ChromeUtils.base64URLEncode(bytes, { pad: false }) };
   },
 
   async annotations(key) {
@@ -629,7 +640,7 @@ ReadINYidu.bridge = {
 
   translations(key) {
     const items = this.translationsUnder(this.paperOf(key)).map((a) => ({
-      key: a.key, title: a.getField("title"), filename: a.attachmentFilename, dateAdded: Zotero.Date.sqlToISO8601(a.dateAdded),
+      key: a.key, title: a.getField("title"), filename: ReadINYidu.fileName(a), dateAdded: Zotero.Date.sqlToISO8601(a.dateAdded),
     }));
     return { items };
   },
@@ -654,7 +665,7 @@ ReadINYidu.bridge = {
         const att = await Zotero.Attachments.importFromFile(options);
         att.addTag(this.TAG);
         await att.saveTx();
-        added.push({ key: att.key, title: att.getField("title"), filename: att.attachmentFilename });
+        added.push({ key: att.key, title: att.getField("title"), filename: ReadINYidu.fileName(att) });
       });
     }
     // Only earlier ReadIN translations under this paper may be replaced; they go to Zotero's trash.

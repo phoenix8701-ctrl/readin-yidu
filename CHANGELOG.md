@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.15.1 · 2026-12-16 · One odd file path no longer hides every paper
+
+A ReadIN user on a Mac (12-16): Zotero connected every time, but none of their papers showed up in ReadIN.
+
+- Zotero can't give the file name of a linked file whose path this computer can't read: a Windows path (`D:\papers\x.pdf`) or a
+  network drive on a Mac, or a path without a folder in front. That happens in a library synced from another computer. One such
+  attachment made `/readin/items` fail, so ReadIN listed no papers at all, and opening that paper failed too.
+- Now the name is taken from the end of the path. The paper is listed like the others; opening it says the PDF isn't on this computer.
+- If a paper still can't be read for some other reason, only that one is left out, and the answer says how many (`skipped`).
+- Same local API (13), no new permissions.
+
 ## 0.15.0 · 2026-12-15 · Papers opened from the web go into Zotero with their PDF; highlights across two pages
 
 A ReadIN user on Xiaohongshu (ReadIN requirements 951, 952): papers opened with ReadIN's browser extension should end up in Zotero
