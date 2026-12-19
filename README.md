@@ -127,7 +127,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 - **API 키 필요 없음**: 설정 없이 바로 써요.
 - **문헌은 Zotero 그대로**: ReadIN에서 남긴 하이라이트와 메모는 Zotero 주석이 되고, AI 정리는 하위 노트로 저장돼요. 번역한 논문은 대역 PDF로 첨부할 수 있어요.
 
-**3단계 설치**: [플러그인 다운로드](https://readin.cc/yidu/readin-yidu.xpi) → Zotero ‘도구 → 플러그인’ 창에 파일 끌어다 놓기 → Chrome이나 Edge에서 [ReadIN 열기](https://beta.anqapdf.app/#lang=ko) → ‘Zotero 연결’. 라이브러리에서 논문을 우클릭해 ‘ReadIN에서 열기’를 고르거나, Zotero에서 논문을 보고 있다면 툴바의 ‘ReadIN’을 누르세요.
+**3단계 설치**: [플러그인 다운로드](https://readin.cc/yidu/readin-yidu.xpi) → Zotero ‘도구 → 플러그인’ 창에 파일 끌어다 놓기 → Chrome이나 Edge에서 [ReadIN 열기](https://kr.readin.cc/#lang=ko) → ‘Zotero 연결’. 라이브러리에서 논문을 우클릭해 ‘ReadIN에서 열기’를 고르거나, Zotero에서 논문을 보고 있다면 툴바의 ‘ReadIN’을 누르세요.
 
 키워드: 번역, 논문 번역, 대역, 영어 논문, PDF 번역, 논문 요약, AI 리더
 

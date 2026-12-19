@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.17.0 · 2026-12-20 · South Korea: "Open in ReadIN" opens an address that loads fast there
+
+ReadIN opens faster in South Korea: the international version now also has an address of its own there, kr.readin.cc.
+
+- Never connected yet, and the computer is in South Korea's time zone or Zotero is in Korean: "Open in ReadIN" opens kr.readin.cc.
+- Connected before: nothing changes. ReadIN keeps books and notes in the browser per address, so the plugin keeps opening the address
+  that last connected, wherever the computer is.
+- The plugin answers kr.readin.cc the way it answers ReadIN's other addresses. Every other website is still refused.
+- The Korean section of the README links to kr.readin.cc.
+- Same local API (13), no new permissions.
+
 ## 0.16.0 · 2026-12-16 · Zotero says so when a translation has been saved
 
 A ReadIN user on Windows (12-16, ReadIN requirement 979) kept getting stuck saving the side-by-side PDF back: they clicked "Save to

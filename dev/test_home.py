@@ -1,4 +1,4 @@
-"""v0.11.2: ReadIN's new addresses and "home", against a throwaway Zotero (about 20 seconds).
+"""v0.11.2: ReadIN's new addresses and "home", against a throwaway Zotero (about 30 seconds).
 
 On launch day ReadIN moves from beta.anqapdf.app / cn-beta.anqapdf.app to app.readin.cc / cnapp.readin.cc; the old
 addresses stay. People's books and notes live in their browser, per address. So:
@@ -7,9 +7,13 @@ addresses stay. People's books and notes live in their browser, per address. So:
   the remembered site stays; once that page holds their things (or after the one-tap move) it says home: true and takes over;
 - older ReadIN pages, which don't send home, keep the old rule.
 
+v0.17.0: the Korean address kr.readin.cc. Never connected, in South Korea's time zone or in a Korean Zotero: open that one.
+Connected before: whatever was connected stays, wherever the computer is.
+
     python3 dev/test_home.py
 """
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -19,6 +23,7 @@ from zotero_kit import TestZotero  # noqa: E402
 
 OLD, OLD_CN = "https://beta.anqapdf.app", "https://cn-beta.anqapdf.app"
 NEW, NEW_CN = "https://app.readin.cc", "https://cnapp.readin.cc"
+KR = "https://kr.readin.cc"
 failures = []
 
 
@@ -58,6 +63,24 @@ def main():
         check("the mainland version works the same way", site(z) == OLD_CN, site(z))
         z.call("POST", "/readin/hello", {"home": True}, origin=NEW_CN)
         check("…and moves to cnapp.readin.cc on home: true", site(z) == NEW_CN, site(z))
+
+        print("the Korean address (v0.17.0): which one before the first connection")
+        status, body = z.call("GET", "/readin/ping", origin=KR)
+        check(f"{KR} gets an answer (CORS)", status == 200 and z.last_headers.get("Access-Control-Allow-Origin") == KR, [status, z.last_headers])
+        status, _ = z.call("GET", "/readin/ping", origin="https://kr.readin.cc.evil.example")
+        check("a look-alike of it is refused", status == 403, status)
+        default = lambda locale, zone: z.eval("const saved = Zotero.locale; Zotero.locale = %s; try { return Zotero.__readinYidu.defaultSite(%s); } finally { Zotero.locale = saved; }" % (json.dumps(locale), json.dumps(zone)))
+        for locale, zone, want in [("en-US", "Asia/Seoul", KR), ("ko-KR", "America/New_York", KR), ("en-US", "America/New_York", OLD), ("ja-JP", "Asia/Tokyo", OLD),
+                                   ("zh-TW", "Asia/Taipei", OLD), ("zh-CN", "Asia/Shanghai", OLD_CN), ("ko-KR", "Asia/Shanghai", OLD_CN)]:
+            got = default(locale, zone)
+            check(f"{locale} Zotero in {zone}: {want}", got == want, got)
+        z.call("POST", "/readin/hello", {"browser": "chrome", "ready": True, "home": True}, origin=KR)
+        check("a paper opened from the Korean address: that one is remembered", site(z) == KR, site(z))
+
+    with TestZotero(port=23149, tz="Asia/Seoul") as z:
+        check("a computer in South Korea, never connected: the Korean address", site(z) == KR, site(z))
+        z.call("POST", "/readin/hello", {"browser": "chrome", "ready": True, "home": True}, origin=OLD)
+        check("a computer in South Korea that uses the usual address: it stays (their books are there)", site(z) == OLD, site(z))
     print(f"\n{'all passed' if not failures else 'FAILED: ' + ', '.join(failures)} ({time.time() - started:.0f} s)")
     return 1 if failures else 0
 

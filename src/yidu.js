@@ -15,15 +15,20 @@ ReadINYidu = {
     // v0.11.2: ReadIN's new addresses (they open on launch day; the old ones above stay forever)
     "https://app.readin.cc",
     "https://cnapp.readin.cc",
+    // v0.17.0: the international version at an address that loads fast in South Korea
+    "https://kr.readin.cc",
     "https://anqapdf.app",
     "https://readin.cc",
     "https://www.readin.cc",
   ],
   DEFAULT_SITE: "https://beta.anqapdf.app",
   CN_SITE: "https://cn-beta.anqapdf.app",
+  KR_SITE: "https://kr.readin.cc",
   // Time zones in mainland China: before the first connection, open the mainland version there
   // (the international version's AI can't be reached from mainland China).
   CN_ZONES: ["Asia/Shanghai", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "Asia/Urumqi", "Asia/Kashgar", "PRC"],
+  // v0.17.0: the same for South Korea, where this address opens faster.
+  KR_ZONES: ["Asia/Seoul", "ROK"],
 
   // Words Zotero shows (the right-click menu, the reader button's tooltip), in Zotero's own language.
   // v0.8.1: Traditional Chinese (Taiwan wording) and Japanese too; ReadIN v0.274 has interfaces in both and names the menu the same way.
@@ -109,7 +114,8 @@ ReadINYidu = {
     return this.allowedOrigins().includes(site) && site.startsWith("http") ? site : this.defaultSite();
   },
 
-  // Never connected yet: the mainland version in mainland China's time zones, the international one elsewhere.
+  // Never connected yet: the mainland version in mainland China's time zones; the international one's Korean address in
+  // South Korea's time zone or in a Korean Zotero; the international one elsewhere.
   defaultSite(zone = null) {
     let tz = zone;
     if (tz === null) {
@@ -119,7 +125,8 @@ ReadINYidu = {
         tz = "";
       }
     }
-    return this.CN_ZONES.includes(tz) ? this.CN_SITE : this.DEFAULT_SITE;
+    if (this.CN_ZONES.includes(tz)) return this.CN_SITE;
+    return this.KR_ZONES.includes(tz) || this.lang() === "ko" ? this.KR_SITE : this.DEFAULT_SITE;
   },
 
   // Zotero's language → zh / tw / ja / ko / en. Traditional Chinese: zh-TW (Zotero's own), also zh-HK, zh-MO, zh-Hant.
