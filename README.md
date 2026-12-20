@@ -144,6 +144,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 本机入口的规则（2026-11-16 在 Zotero 10 + Chrome 157 上确认）：
 - 入口设 `allowRequestsFromUnsafeWebContent`，自己检查 `Origin`，只回答 ReadIN 的网址。
 - Zotero 7 还没有 `allowRequestsFromUnsafeWebContent`（Zotero 8 才加），网页来的请求一律回 403。插件在 Zotero 7 上只给自己的入口在 Zotero 检查前标上 `Zotero-Allowed-Request`（等于新版的那个开关），照旧自己检查 `Origin`；右键菜单 Zotero 7 没有 `MenuManager`，改成在主窗口的条目右键菜单最后加一行。
+- Zotero 7.0.15 及以前，本机服务的类叫 `DataListener`（7.0.16 重写成 `RequestHandler`），请求头的名字也是浏览器原来的大小写；插件两种都认（0.17.1）。改本机入口时，Zotero 7.0.3、7.0.32、最新版各测一遍（`YIDU_ZOTERO_APP=…/Zotero.app`）。
 - Zotero 对 `OPTIONS` 预检不回 CORS 头，所以只用不需要预检的请求：GET，和不设类型的 POST（正文是 JSON 文字）。
 - Zotero 的本机服务只能回文字，PDF 用 base64url 传。
 - Chrome 从网站访问本机要用户允许一次（本机网络权限）。

@@ -76,6 +76,10 @@ class TestZotero:
             "extensions.readin-yidu.checkOnStart": False,
             # "Add to Zotero" (v0.9.0) would ask Zotero to find the PDF online; not in tests (the plugin notes the item instead)
             "extensions.readin-yidu.findPdf": False,
+            # A new Zotero puts its Word / LibreOffice plugin into the real Word of this computer. A test must not (7.0.3 tried to
+            # replace the newer one, macOS refused, and the error box blocked every window the tests open; v0.17.1)
+            "extensions.zoteroMacWordIntegration.skipInstallation": True,
+            "extensions.zoteroOpenOfficeIntegration.skipInstallation": True,
             **self.extra_prefs,
         }
         (profile / "user.js").write_text(

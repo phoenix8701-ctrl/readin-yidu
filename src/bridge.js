@@ -86,8 +86,10 @@ ReadINYidu.bridge = {
   // a web page can't add that header without a preflight Zotero doesn't answer. So on Zotero 7 only, and only for our own
   // doors, we say it for the request before Zotero checks: the same opt-in Zotero 8+ gives us. Our own check stays as it is
   // (respond(): only ReadIN's own pages get an answer), so other web pages are still turned away.
+  // v0.17.1: up to Zotero 7.0.15 the server's class was called DataListener; 7.0.16 rewrote it as RequestHandler. Looking only for
+  // the new name, the plugin left 7.0.0–7.0.15 alone, and ReadIN could never connect there (a Windows user on 7.0.3, 12-20).
   patchZotero7() {
-    const proto = Zotero.Server.RequestHandler?.prototype;
+    const proto = (Zotero.Server.RequestHandler || Zotero.Server.DataListener)?.prototype;
     const original = proto?._processEndpoint;
     if (typeof original !== "function" || String(original).includes("allowRequestsFromUnsafeWebContent")) return; // Zotero 8+
     const wrapper = function (...args) {
@@ -119,11 +121,19 @@ ReadINYidu.bridge = {
       allowRequestsFromUnsafeWebContent: true,
       // One parameter: Zotero passes { method, pathname, searchParams, headers, data } and sends what we return.
       init: async function (req) {
-        return bridge.respond(req, handler);
+        return bridge.respond(bridge.lowerCaseHeaders(req), handler);
       },
     };
     Zotero.Server.Endpoints[path] = Endpoint;
     this.paths.push(path);
+  },
+
+  // v0.17.1: Zotero 7.0.15 and older hand over the header names as the browser wrote them ("Origin"); later ones answer to any case.
+  lowerCaseHeaders(req) {
+    if (Zotero.Server.RequestHandler) return req;
+    const headers = {};
+    for (const [name, value] of Object.entries(req.headers || {})) headers[name.toLowerCase()] = value;
+    return { ...req, headers };
   },
 
   async respond(req, handler) {

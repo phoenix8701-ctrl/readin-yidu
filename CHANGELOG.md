@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.17.1 · 2026-12-20 · Connects on Zotero 7.0.0–7.0.15 too
+
+A ReadIN user on Windows (12-20, Zotero 7.0.3): the plugin was installed and switched on, Zotero was open, and ReadIN kept saying
+it wasn't connected.
+
+- 0.14.0 added Zotero 7, but was only tried on 7.0.32. Up to 7.0.15 Zotero's local server was a different piece of code (its class
+  is called `DataListener`; 7.0.16 rewrote it as `RequestHandler`). The plugin looked only for the new name, so on the older ones
+  every request from ReadIN's page still got "403 Request not allowed". Now it finds either.
+- Those versions also hand over the request's header names as the browser wrote them (`Origin`), so the plugin would have turned
+  ReadIN away next. It now reads them in any case.
+- Who may connect is unchanged: only ReadIN's own pages get an answer, every other website is refused.
+- Same local API (13), no new permissions. Nothing changes on Zotero 7.0.16 and later.
+- Tested on a Mac with Zotero 7.0.3 and 10.0.10 (all four plugin test groups on both). Not tested on Windows.
+
 ## 0.17.0 · 2026-12-20 · South Korea: "Open in ReadIN" opens an address that loads fast there
 
 ReadIN opens faster in South Korea: the international version now also has an address of its own there, kr.readin.cc.
