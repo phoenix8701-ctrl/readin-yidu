@@ -39,6 +39,7 @@ ReadINYidu.bridge = {
     get("/readin/ping", () => ({
       ok: true, plugin: "readin-yidu", version: Y.version, api: this.API, zotero: Zotero.version, site: Y.site(),
       menu: Y.ui.hasMenu(), update: true, browser: Y.pref("browser", ""), home: true,
+      mark: Y.mark(),
     }));
     // ReadIN says hello when it connects, so "Open in ReadIN" opens the same ReadIN (international or mainland).
     // v0.4.0: and in the same browser. ReadIN sends { browser, ready }: ready is true only when ReadIN is set up in that browser

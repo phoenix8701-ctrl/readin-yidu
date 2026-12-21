@@ -100,6 +100,17 @@ ReadINYidu = {
     Zotero.Prefs.set(this.PREF + name, value, true);
   },
 
+  // v0.18.1: a random mark for this copy of Zotero, made up the first time it is asked for. It says nothing about the computer, the
+  // person or the library. ReadIN shows it when someone starts the free trial, so one Zotero gets one trial (the plugin README says so).
+  mark() {
+    let mark = String(this.pref("mark", ""));
+    if (!/^[A-Za-z0-9]{24}$/.test(mark)) {
+      mark = Zotero.Utilities.randomString(24);
+      this.setPref("mark", mark);
+    }
+    return mark;
+  },
+
   // Extra origins exist only for automated tests (set in the test profile, never by the plugin).
   allowedOrigins() {
     const extra = String(this.pref("testOrigins", ""))

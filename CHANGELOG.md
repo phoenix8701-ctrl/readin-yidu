@@ -1,6 +1,6 @@
 # 更新记录
 
-## 0.18.0 · not released yet · "Open in ReadIN" opens the installed app
+## 0.18.1 · 2026-12-22 · "Open in ReadIN" opens the installed app
 
 A ReadIN user (12-21) had installed ReadIN as an app from the browser, but "Open in ReadIN" still opened a browser tab. A web address
 handed to a browser always opens in a tab, whether or not the site is installed as an app, and no browser setting changes that.
@@ -14,8 +14,13 @@ handed to a browser always opens in a tab, whether or not the site is installed 
   and nothing is sent anywhere.
 - If the app doesn't ask for the paper within 15 seconds, the paper opens in the browser as before, and the app is left alone for a
   week.
+- A random mark for the free trial: `/readin/ping` also answers `mark`, 24 random letters and digits made up the first time ReadIN
+  asks and kept in this Zotero's preferences. It says nothing about the computer, the library or the person. ReadIN shows it only
+  when someone starts a trial, so that one Zotero gets one. Only ReadIN's own pages can read it, like everything else the plugin
+  answers. Older ReadIN pages ignore it.
 - Same local API (13), no new permissions.
-- Tested on a Mac with a real Chrome app window (open, and with Chrome closed). Edge and Windows: only the commands are tested.
+- Tested on a Mac with a real Chrome app window (open, and with Chrome closed), and by the person who asked, on Windows. 0.18.0 was
+  that person's try-out copy (without the mark) and was never offered to anyone else.
 
 ## 0.17.1 · 2026-12-20 · Connects on Zotero 7.0.0–7.0.15 too
 

@@ -56,6 +56,10 @@ def main():
         status, _ = z.call("GET", "/readin/items", origin=None, headers={"User-Agent": "Mozilla/5.0"})
         check("browser request without Origin refused", status in (403, 0) or status >= 400, status)
 
+        mark = body.get("mark", "") if status == 200 else z.call("GET", "/readin/ping")[1].get("mark", "")
+        check("ping carries a random mark, the same one every time (v0.18.1)", re.fullmatch(r"[A-Za-z0-9]{24}", mark) and z.call("GET", "/readin/ping")[1]["mark"] == mark, mark)
+        check("the mark is kept in this Zotero's preferences", z.eval('return Zotero.Prefs.get("extensions.readin-yidu.mark", true)') == mark, mark)
+
         print("which ReadIN to open")
         check("default is the international site", z.ping["site"] == "https://beta.anqapdf.app", z.ping)
         status, body = z.call("POST", "/readin/hello", {}, origin="https://cn-beta.anqapdf.app")
@@ -972,6 +976,7 @@ def main():
     print("never connected, in mainland China's time zone: open the mainland version (v0.1.2)")
     with TestZotero(port=23149, tz="Asia/Shanghai") as cn:
         check("Asia/Shanghai: default is the mainland site", cn.ping["site"] == "https://cn-beta.anqapdf.app", cn.ping)
+        check("another Zotero has another mark", re.fullmatch(r"[A-Za-z0-9]{24}", cn.ping.get("mark", "")) and cn.ping["mark"] != mark, cn.ping)
         cn.call("POST", "/readin/hello", {})
         status, body = cn.call("GET", "/readin/ping")
         check("Asia/Shanghai: after connecting from the international site, open that one", body["site"] == "https://beta.anqapdf.app", body)

@@ -54,7 +54,7 @@
 - **装成了应用**：在 Chrome 或 Edge 里把 ReadIN 装成了应用的，上次是在应用里用的，「在 ReadIN 打开」就直接进应用；后来又在浏览器标签页里用了，就换回标签页（0.18 起，要 ReadIN v0.999.18 以上）。插件会看一眼浏览器的资料文件夹里有没有 ReadIN 这个应用，只看有没有，不读里面的内容。应用 15 秒没反应，就改用浏览器打开。
 - **支持**：Zotero 7、8、9、10；电脑上的 Chrome 或 Edge（Safari 用不了）。国际版的 AI 在中国大陆、香港、澳门用不了，在这些地方请用大陆版（插件在大陆的时区会默认打开大陆版）。
 - **更新**：插件会自己更新：Zotero 每次打开时看一下有没有新版，有就装好，不用重启。想马上更新：Zotero 里「工具 → 插件」，点右上角的齿轮 →「检查更新」。ReadIN 发现插件太旧时，也会提醒你、能直接点「现在更新」（0.3 起）。
-- **隐私**：插件只回答 ReadIN 自己的网页，别的网站一律拒绝。它唯一连互联网的是检查新版：Zotero 打开时去 readin.cc 看一下有没有新版插件（和 Zotero 平时检查插件更新一样，不带你的文献和笔记）。代码开源、不混淆、没有统计。用 AI 功能时，你要翻译或提问的文字会经过 ReadIN 的服务发给 AI。
+- **隐私**：插件只回答 ReadIN 自己的网页，别的网站一律拒绝。它唯一连互联网的是检查新版：Zotero 打开时去 readin.cc 看一下有没有新版插件（和 Zotero 平时检查插件更新一样，不带你的文献和笔记）。代码开源、不混淆、没有统计。插件里有一串随机编号（0.18.1 起，第一次用时自己生成，和你的电脑、文献、身份都没有关系），只在你领取 ReadIN 免费试用时用来认「这个 Zotero 领过没有」。用 AI 功能时，你要翻译或提问的文字会经过 ReadIN 的服务发给 AI。
 - **收费**：插件免费。ReadIN 正式版有免费额度，用得多可以升级。
 
 ## 想聊聊
@@ -96,7 +96,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 
 **Contact**: Phoenix@anqalabs.org, or "Feedback" at the bottom left of ReadIN.
 
-**Privacy**: the plugin makes no internet requests. It answers only ReadIN's own pages on your computer. Open source (AGPL-3.0), no obfuscation, no tracking.
+**Privacy**: the plugin makes no internet requests. It answers only ReadIN's own pages on your computer. Open source (AGPL-3.0), no obfuscation, no tracking. It keeps one random number (since 0.18.1, made up on first use, unrelated to your computer, library or identity), used only when you start ReadIN's free trial, to tell whether this Zotero has already had one.
 
 > This plugin is not affiliated with or endorsed by Zotero. Zotero is a registered trademark of the Corporation for Digital Scholarship.
 
