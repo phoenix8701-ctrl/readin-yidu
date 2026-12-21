@@ -84,6 +84,7 @@ ReadINYidu = {
 
   shutdown() {
     if (Zotero.__readinYidu === this) delete Zotero.__readinYidu;
+    this.stopWaiting();
     this.updater.stop();
     this.ui.stop();
     this.saved.stop();
@@ -253,8 +254,114 @@ ReadINYidu = {
     return this.pdfsOf(item)[0] || this.epubsOf(item)[0] || this.snapshotsOf(item)[0] || null;
   },
 
-  openInReadIN(attachmentKey) {
-    return this.launch(`${this.site()}/#zotero=${encodeURIComponent(attachmentKey)}`);
+  // Returns "edge", "chrome", …, "default", or "app:edge" / "app:chrome" when it opened in the installed app (v0.18.0).
+  async openInReadIN(attachmentKey) {
+    const url = `${this.site()}/#zotero=${encodeURIComponent(attachmentKey)}`;
+    this.stopWaiting();
+    const app = await this.launchApp(url).catch((e) => {
+      Zotero.debug(`ReadIN 译读: couldn't open the installed app (${e}), using the browser`);
+      return "";
+    });
+    if (!app) return this.launch(url);
+    this.waitForApp(attachmentKey, url);
+    this.lastLaunch = { how: `app:${app}`, url };
+    return this.lastLaunch.how;
+  },
+
+  // v0.18.0 (ReadIN requirement 1110): ReadIN can be installed as an app from Chrome or Edge (a window of its own, with the same
+  // books and notes as in that browser). A web address handed to the browser always opens in a tab, installed or not. The app's own
+  // shortcut menu starts the browser with --app-id and the page to open, and that does open in the app's window, so we do the same.
+  // Only when ReadIN last said it was running as the app (bridge.js, /readin/hello), and the app really is there: for an app id it
+  // doesn't know, the browser opens nothing at all and doesn't say so.
+  // data: where the browser keeps its profiles, inside Application Support (Mac) or the local AppData folder (Windows).
+  APPS: {
+    chrome: { mac: ["Google", "Chrome"], win: ["Google", "Chrome", "User Data"] },
+    edge: { mac: ["Microsoft Edge"], win: ["Microsoft", "Edge", "User Data"] },
+  },
+  APP_WAIT: 15 * 1000,
+  APP_REST: 7 * 24 * 60 * 60 * 1000,
+
+  // Opens the page in the installed app: "chrome" / "edge", or "" when it isn't to be used (then the browser, as always).
+  async launchApp(url) {
+    const name = this.pref("app", "");
+    if (!this.APPS[name] || name !== this.pref("browser", "")) return "";
+    // It didn't answer last time (waitForApp): leave it for a week rather than make every click wait
+    if (Date.now() - Number(this.pref("appFailed", "0")) < this.APP_REST) return "";
+    const id = this.appId(this.site());
+    const profile = await this.appProfile(name, id);
+    if (!profile) return "";
+    const args = [`--profile-directory=${profile}`, `--app-id=${id}`, `--app-launch-url-for-shortcuts-menu-item=${url}`];
+    const b = this.BROWSERS[name];
+    if (Zotero.isMac) {
+      // -n: `open` passes the arguments on only to a program it starts; that one hands them to the browser already running and quits
+      await Zotero.Utilities.Internal.exec("/usr/bin/open", ["-n", "-b", b.mac, "--args", ...args]);
+      return name;
+    }
+    const program = Zotero.isWin && this.windowsProgram(b.exe);
+    if (!program) return "";
+    Zotero.Utilities.Internal.exec(program, args).catch((e) => Zotero.debug(`ReadIN 译读: ${program} ${e}`));
+    return name;
+  },
+
+  // Chrome's and Edge's id for an installed web app: SHA-256 of its start page's address, twice, the first 16 bytes written with
+  // the letters a–p instead of 0–f. ReadIN's start page is the site's front page.
+  appId(site) {
+    const Ci = Components.interfaces;
+    const sha = (bytes) => {
+      const h = Components.classes["@mozilla.org/security/hash;1"].createInstance(Ci.nsICryptoHash);
+      h.init(Ci.nsICryptoHash.SHA256);
+      h.update(bytes, bytes.length);
+      return Array.from(h.finish(false), (c) => c.charCodeAt(0));
+    };
+    const address = Array.from(`${site}/`, (c) => c.charCodeAt(0));
+    return sha(sha(address)).slice(0, 16).map((b) => String.fromCharCode(97 + (b >> 4), 97 + (b & 15))).join("");
+  },
+
+  browserData(name) {
+    const folder = (key) => Services.dirsvc.get(key, Components.interfaces.nsIFile).path;
+    if (Zotero.isMac) return PathUtils.join(folder("Home"), "Library", "Application Support", ...this.APPS[name].mac);
+    if (Zotero.isWin) return PathUtils.join(folder("LocalAppData"), ...this.APPS[name].win);
+    return "";
+  },
+
+  // Which of the browser's profiles has the app: its folder name ("Default", "Profile 1"), "" if none. The browser keeps a folder
+  // named after the app's id in the profile the app is installed in. We only look whether that folder is there; nothing is read.
+  // Installed in several profiles: the one used last.
+  async appProfile(name, id) {
+    const root = this.browserData(name);
+    const found = [];
+    for (const dir of root ? await IOUtils.getChildren(root).catch(() => []) : []) {
+      const profile = PathUtils.filename(dir);
+      if (!/^(Default|Profile \d+)$/.test(profile)) continue;
+      if (!(await IOUtils.exists(PathUtils.join(dir, "Web Applications", "Manifest Resources", id)))) continue;
+      const used = await IOUtils.stat(PathUtils.join(dir, "Preferences")).then((s) => s.lastModified, () => 0);
+      found.push({ profile, used });
+    }
+    return found.sort((a, b) => b.used - a.used)[0]?.profile ?? "";
+  },
+
+  // The app was opened; ReadIN asks for the paper within a second or two (bridge.js calls appAnswered). If it never does, open the
+  // paper in the browser after all, so the click isn't lost.
+  waitForApp(key, url) {
+    const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+    const timer = setTimeout(() => {
+      this.waiting = null;
+      this.setPref("appFailed", String(Date.now())); // a string: Zotero keeps numbers as 32-bit integers
+      Zotero.debug("ReadIN 译读: the installed app didn't ask for the paper, using the browser");
+      this.launch(url).catch((e) => Zotero.logError(e));
+    }, this.APP_WAIT);
+    this.waiting = { key, stop: () => clearTimeout(timer) };
+  },
+
+  stopWaiting() {
+    this.waiting?.stop();
+    this.waiting = null;
+  },
+
+  appAnswered(key) {
+    if (this.waiting?.key !== key) return;
+    this.stopWaiting();
+    this.setPref("appFailed", "0"); // it works (again)
   },
 
   // Open a ReadIN page in the browser ReadIN last said it is set up in; if that fails (or we don't know yet), the default

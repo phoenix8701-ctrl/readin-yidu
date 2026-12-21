@@ -4,6 +4,7 @@
 """
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -25,6 +26,12 @@ def check(name, ok, detail=""):
 
 def unb64(s):
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def web_app_id(site):
+    """The id Chrome and Edge give an installed web app (checked against a real Chrome 159)"""
+    digest = hashlib.sha256(hashlib.sha256((site + "/").encode()).digest()).hexdigest()[:32]
+    return "".join(chr(97 + int(c, 16)) for c in digest)
 
 
 def main():
@@ -89,6 +96,81 @@ def main():
         status, body = z.call("POST", "/readin/hello", {"browser": "other", "ready": True})
         how, calls = z.eval(opened)
         check("set up in a browser we can't open by name -> the default browser", body.get("browser") == "default" and how == "default" and calls == [["launch", url]], (body, how, calls))
+        print("ReadIN installed as an app (v0.18.0)")
+        chrome_data, edge_data = z.tmp / "chrome", z.tmp / "edge"
+        site = "https://beta.anqapdf.app"
+        app_id = web_app_id(site)
+        def install(data, profile, ident, used):
+            (data / profile / "Web Applications" / "Manifest Resources" / ident).mkdir(parents=True, exist_ok=True)
+            (data / profile / "Preferences").write_text("{}")
+            os.utime(data / profile / "Preferences", (used, used))
+        folders = json.dumps({"chrome": str(chrome_data), "edge": str(edge_data)})
+        real_folders = z.eval("""const Y = Zotero.__readinYidu, out = {};
+          for (const [mac, win] of [[true, false], [false, true]]) { Zotero.isMac = mac; Zotero.isWin = win;
+            try { out[mac ? 'mac' : 'win'] = [Y.browserData('chrome'), Y.browserData('edge')]; } catch (e) { out[mac ? 'mac' : 'win'] = String(e); } }
+          return out;""")
+        home = os.path.expanduser("~")
+        check("Mac: the browsers' folders", real_folders["mac"] == [f"{home}/Library/Application Support/Google/Chrome", f"{home}/Library/Application Support/Microsoft Edge"], real_folders)
+        z.eval(f"""const Y = Zotero.__readinYidu; Zotero.__saved.data = Y.browserData; Zotero.__saved.wait = Y.APP_WAIT; Y.APP_WAIT = 700;
+          Y.browserData = (name) => ({folders})[name]; Zotero.isMac = true; Zotero.isWin = false; return true;""")
+        check("the app's id is worked out as the browser does", z.eval(f"return Zotero.__readinYidu.appId('{site}');") == app_id, app_id)
+        prefs = "[Zotero.__readinYidu.pref('app', ''), Zotero.__readinYidu.pref('appFailed', '0')]"
+        plain = [["exec", "/usr/bin/open", "-b", "com.google.Chrome", url]]
+        def in_app(profile):
+            return [f"--profile-directory={profile}", f"--app-id={app_id}", f"--app-launch-url-for-shortcuts-menu-item={url}"]
+        z.call("POST", "/readin/hello", {"browser": "chrome", "ready": True})
+        install(chrome_data, "Default", app_id, 1_000_000)
+        how, calls = z.eval(opened)
+        check("installed, but an older ReadIN doesn't say it runs as the app -> a tab", how == "chrome" and calls == plain, (how, calls))
+        z.call("POST", "/readin/hello", {"browser": "chrome", "ready": True, "home": False, "app": True})
+        check("a ReadIN address that isn't home doesn't count", z.eval(f"return {prefs};")[0] == "")
+        z.call("POST", "/readin/hello", {"browser": "edge", "ready": False, "app": True})
+        check("the app in another browser, not set up there, doesn't count", z.eval(f"return {prefs};")[0] == "")
+        status, body = z.call("POST", "/readin/hello", {"browser": "chrome", "ready": True, "home": True, "app": True})
+        check("hello from the app: remembered", body.get("app") == "chrome" and body.get("appFailed") is False, body)
+        how, calls = z.eval(opened)
+        check("Mac: opens in the app", how == "app:chrome" and calls == [["exec", "/usr/bin/open", "-n", "-b", "com.google.Chrome", "--args", *in_app("Default")]], (how, calls))
+        z.call("GET", f"/readin/item?key=ABCD2345")
+        time.sleep(1.1)
+        check("ReadIN asked for the paper: nothing else opens", z.eval("return Zotero.__calls;") == calls and z.eval(f"return {prefs};") == ["chrome", "0"], z.eval("return Zotero.__calls;"))
+        install(chrome_data, "Profile 3", app_id, 2_000_000)
+        install(chrome_data, "Profile 4", "a" * 32, 3_000_000)
+        install(chrome_data, "Guest Profile", app_id, 4_000_000)
+        how, calls = z.eval(opened)
+        check("in several profiles: the one used last that has it", calls[0][-3:] == in_app("Profile 3"), calls)
+        z.eval("Zotero.__readinYidu.stopWaiting(); return true;")
+        how, calls = z.eval("Zotero.isMac = false; Zotero.isWin = true; Zotero.__readinYidu.windowsProgram = (exe) => exe === 'chrome.exe' ? 'C:\\\\Chrome\\\\chrome.exe' : null; " + opened)
+        check("Windows: chrome.exe with the app's id", how == "app:chrome" and calls == [["exec", "C:\\Chrome\\chrome.exe", *in_app("Profile 3")]], (how, calls))
+        z.eval("Zotero.__readinYidu.stopWaiting(); return true;")
+        how, calls = z.eval("Zotero.__readinYidu.windowsProgram = () => null; " + opened)
+        check("Windows: Chrome not found -> the default browser", how == "default" and calls == [["launch", url]], (how, calls))
+        z.call("POST", "/readin/hello", {"browser": "edge", "ready": True, "home": True, "app": True})
+        how, calls = z.eval("Zotero.__readinYidu.windowsProgram = (exe) => exe === 'msedge.exe' ? 'C:\\\\Edge\\\\msedge.exe' : null; " + opened)
+        check("Edge: the app isn't installed there -> a tab, as before", how == "edge" and calls == [["launch", "microsoft-edge:" + url]], (how, calls))
+        install(edge_data, "Default", app_id, 1_000_000)
+        how, calls = z.eval(opened)
+        check("Windows: msedge.exe with the app's id", how == "app:edge" and calls == [["exec", "C:\\Edge\\msedge.exe", *in_app("Default")]], (how, calls))
+        z.call("GET", f"/readin/item?key=OTHER234")
+        time.sleep(1.1)
+        check("nobody asked for this paper: it opens in the browser after all", z.eval("return Zotero.__calls;")[1:] == [["launch", "microsoft-edge:" + url]], z.eval("return Zotero.__calls;"))
+        status, body = z.call("POST", "/readin/hello", {"browser": "edge", "ready": True, "home": True, "app": True})
+        check("...and ReadIN hears about it", body.get("appFailed") is True and body.get("app") == "edge", body)
+        how, calls = z.eval(opened)
+        check("...the next clicks go straight to the browser", how == "edge" and calls == [["launch", "microsoft-edge:" + url]], (how, calls))
+        how, calls = z.eval("Zotero.__readinYidu.setPref('appFailed', String(Date.now() - 8 * 24 * 3600 * 1000)); " + opened)
+        check("...and after a week the app is tried again", how == "app:edge", (how, calls))
+        z.call("GET", "/readin/item?key=ABCD2345")
+        check("...this time it asked for the paper: forgiven", z.eval(f"return {prefs};") == ["edge", "0"], z.eval(f"return {prefs};"))
+        how2, calls = z.eval(opened.replace("ABCD2345", "WXYZ6789"))
+        time.sleep(1.1)
+        again = z.eval("return Zotero.__calls;")
+        check("two papers in a row: only the last one is waited for", how2 == "app:edge" and [c[-1] for c in again[1:]] == ["microsoft-edge:" + url.replace("ABCD2345", "WXYZ6789")], again)
+        z.eval("Zotero.__readinYidu.setPref('appFailed', '0'); return true;")
+        status, body = z.call("POST", "/readin/hello", {"browser": "edge", "ready": True, "home": True, "app": False})
+        how, calls = z.eval(opened)
+        check("used in a tab since -> a tab again", body.get("app") == "" and how == "edge" and calls == [["launch", "microsoft-edge:" + url]], (body, how, calls))
+        z.eval("""const Y = Zotero.__readinYidu; Y.stopWaiting(); Y.browserData = Zotero.__saved.data; Y.APP_WAIT = Zotero.__saved.wait; Y.setPref('app', ''); return true;""")
+
         print("the first time, before ReadIN says where it's set up (v0.11.0)")
         z.eval("Zotero.__saved.mdb = Zotero.__readinYidu.macDefaultBrowser; Zotero.__readinYidu.setPref('browser', ''); return true;")
         how, calls = z.eval("Zotero.isMac = true; Zotero.isWin = false; Zotero.__readinYidu.macDefaultBrowser = async () => 'com.apple.safari'; " + opened)

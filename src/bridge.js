@@ -53,11 +53,20 @@ ReadINYidu.bridge = {
       if (body && body.ready === true && typeof body.browser === "string") {
         Y.setPref("browser", Y.BROWSERS[body.browser] ? body.browser : "default");
       }
-      return { ok: true, site: Y.site(), browser: Y.pref("browser", "") };
+      // v0.18.0: { app } says whether ReadIN is running as the installed app (a window of its own) or in a tab. Whichever it was last,
+      // in the browser we open, is where "Open in ReadIN" goes. Not sent (an older ReadIN): leave what we know alone.
+      if (body && typeof body.app === "boolean" && body.home !== false && body.browser === Y.pref("browser", "")) {
+        Y.setPref("app", body.app && Y.APPS[body.browser] ? body.browser : "");
+      }
+      // appFailed: the app was opened from here and never asked for the paper, so the browser was used (yidu.js, waitForApp)
+      return { ok: true, site: Y.site(), browser: Y.pref("browser", ""), app: Y.pref("app", ""), appFailed: Y.pref("appFailed", "0") !== "0" };
     });
     get("/readin/collections", () => ({ collections: this.collections() }));
     get("/readin/items", (q) => this.items(q.get("collection"), q.get("keys")));
-    get("/readin/item", (q) => this.itemInfo(q.get("key")));
+    get("/readin/item", (q) => {
+      Y.appAnswered(q.get("key")); // the first thing ReadIN asks when it opens a paper
+      return this.itemInfo(q.get("key"));
+    });
     post("/readin/item/update", (body) => this.updateItem(body));
     get("/readin/file", (q) => this.file(q.get("key")));
     get("/readin/annotations", (q) => this.annotations(q.get("key")));

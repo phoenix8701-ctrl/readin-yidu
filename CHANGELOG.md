@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.18.0 · not released yet · "Open in ReadIN" opens the installed app
+
+A ReadIN user (12-21) had installed ReadIN as an app from the browser, but "Open in ReadIN" still opened a browser tab. A web address
+handed to a browser always opens in a tab, whether or not the site is installed as an app, and no browser setting changes that.
+
+- When you last used ReadIN as the installed app (Chrome or Edge, Windows or Mac), "Open in ReadIN" now opens the paper in the app.
+  Use ReadIN in a browser tab again, and it goes back to opening a tab. Nothing changes if you never installed the app.
+- How: the browser is started with the app's id and the paper's address, as the app's own shortcut menu does. ReadIN's page says
+  whether it is running as the app (needs ReadIN v0.999.17 or later).
+- Before that, the plugin looks whether a folder with the app's id is in the browser's profile folder, to see that the app is still
+  installed and in which profile. It only looks whether the folder is there and when the profile was last used; nothing in it is read,
+  and nothing is sent anywhere.
+- If the app doesn't ask for the paper within 15 seconds, the paper opens in the browser as before, and the app is left alone for a
+  week.
+- Same local API (13), no new permissions.
+- Tested on a Mac with a real Chrome app window (open, and with Chrome closed). Edge and Windows: only the commands are tested.
+
 ## 0.17.1 · 2026-12-20 · Connects on Zotero 7.0.0–7.0.15 too
 
 A ReadIN user on Windows (12-20, Zotero 7.0.3): the plugin was installed and switched on, Zotero was open, and ReadIN kept saying

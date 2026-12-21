@@ -25,7 +25,7 @@ ORIGIN = "https://beta.anqapdf.app"
 
 
 class TestZotero:
-    def __init__(self, port=23139, app=None, test_origins="", tz=None, xpi=None, prefs=None):
+    def __init__(self, port=int(os.environ.get("YIDU_PORT") or 23139), app=None, test_origins="", tz=None, xpi=None, prefs=None):
         # YIDU_ZOTERO_APP=/path/to/Zotero.app runs the tests on another Zotero (e.g. a copy of Zotero 9, v0.5.1)
         app = app or os.environ.get("YIDU_ZOTERO_APP") or "/Applications/Zotero.app"
         self.port = port
