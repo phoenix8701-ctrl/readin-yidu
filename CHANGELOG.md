@@ -8,7 +8,7 @@ handed to a browser always opens in a tab, whether or not the site is installed 
 - When you last used ReadIN as the installed app (Chrome or Edge, Windows or Mac), "Open in ReadIN" now opens the paper in the app.
   Use ReadIN in a browser tab again, and it goes back to opening a tab. Nothing changes if you never installed the app.
 - How: the browser is started with the app's id and the paper's address, as the app's own shortcut menu does. ReadIN's page says
-  whether it is running as the app (needs ReadIN v0.999.17 or later).
+  whether it is running as the app (needs ReadIN v0.999.18 or later).
 - Before that, the plugin looks whether a folder with the app's id is in the browser's profile folder, to see that the app is still
   installed and in which profile. It only looks whether the folder is there and when the profile was last used; nothing in it is read,
   and nothing is sent anywhere.
