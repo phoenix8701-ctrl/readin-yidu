@@ -97,6 +97,7 @@ class TestZotero:
                 status, body = self.call("GET", "/readin/ping")
                 if status == 200:
                     self.ping = body
+                    self.wait_for_list()
                     return
             except OSError:
                 pass
@@ -104,6 +105,12 @@ class TestZotero:
                 raise RuntimeError("test Zotero quit; log: " + str(self.tmp / "zotero.log"))
             time.sleep(0.5)
         raise RuntimeError("test Zotero did not answer within 60 s")
+
+    def wait_for_list(self):
+        """Wait until the main window has drawn its list of papers. On Zotero 7, moving a note to the trash or opening a PDF before
+        that can wait forever, also without our plugin (8 of 25 fresh starts of 7.0.32 on a busy Mac; never once the list is there)."""
+        self.eval("""for (let i = 0; i < 200 && !Zotero.getMainWindow()?.ZoteroPane?.itemsView?.tree; i++) await Zotero.Promise.delay(100);
+          return true;""")
 
     def stop(self):
         if self.proc and self.proc.poll() is None:
