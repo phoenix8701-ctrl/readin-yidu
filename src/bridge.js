@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 13, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 14, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -27,6 +27,8 @@ ReadINYidu.bridge = {
   // 13 (v0.15.0): /readin/add also takes the PDF ReadIN already has ({ file }), papers without a DOI, and { selected: true } (the collection
   // selected in Zotero); /readin/open also shows an item in the library; /readin/annotations/save takes { nextPageRects } (a highlight that
   // runs onto the next page is drawn on both pages)
+  // 14 (v0.19.0): a highlight in a { doc } note can carry { quote } (ReadIN's translation, written between the quotation marks in place
+  // of the paper's own words) or { under } (the translation on a line of its own below them)
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -785,6 +787,8 @@ ReadINYidu.bridge = {
   // doc: { title, link: { href, text }, attachmentKey, sections: [{ heading, items }] }
   // items: { kind: "highlight", annotation, text, comment, page, label } | { kind: "note", text, page } | { kind: "insight", question, text }
   // label: words after the quote, e.g. "（译文）" for a highlight on ReadIN's translation (so it never passes for the paper's own words)
+  // v0.19.0: a highlight can also have quote (the translation instead of the paper's own words; still linked to the spot in the PDF)
+  // or under (the translation in grey below the quote, and the person's own thought below that). Without either, nothing changes.
   // A highlight whose Zotero annotation exists is written by Zotero's own serializer (the user's note template, a link to
   // the spot in the PDF, the annotation's page label); others get the same kind of citation with the page ReadIN sends.
   async noteFromDoc(parent, doc) {
@@ -800,6 +804,9 @@ ReadINYidu.bridge = {
       const formatted = U.formatCitation({ citationItems: [{ ...item, itemData }], properties: {} });
       return `<span class="citation" data-citation="${encodeURIComponent(JSON.stringify(citation))}">${formatted}</span>`;
     };
+    // Zotero's notes have no smaller type, so the translation is told apart from the person's own words by its colour
+    const grey = (s) => `<span style="color: #777777">${text(s)}</span>`;
+    const plainTemplate = this.PLAIN_TEMPLATE.test(String(Zotero.Prefs.get("annotations.noteTemplates.highlight") || ""));
     let att = null;
     try {
       att = doc.attachmentKey ? ReadINYidu.item(doc.attachmentKey) : null;
@@ -817,13 +824,21 @@ ReadINYidu.bridge = {
       for (const it of items) {
         if (it.kind === "highlight") {
           const a = this.liveAnnotation(att, it.annotation);
+          const quote = String(it.quote || "").trim();
+          const under = String(it.under || "").trim();
           if (a) {
             const json = await Zotero.Annotations.toJSON(a);
             json.attachmentItemID = att.id;
             json.id = a.key;
-            html += U.serializeAnnotations([json], true).html + "\n";
+            if (quote) json.text = quote;
+            const said = under && plainTemplate ? json.comment : "";
+            if (said) json.comment = "";
+            const written = U.serializeAnnotations([json], true).html;
+            html += (under ? this.addUnder(written, grey(under), said ? text(said) : "", plainTemplate) : written) + "\n";
           } else {
-            html += `<p>${text(`“${String(it.text).trim()}”`)}${it.label ? text(it.label) : ""} ${cite(it.page)}${it.comment ? ` ${text(it.comment)}` : ""}</p>\n`;
+            const comment = it.comment ? text(it.comment) : "";
+            const line = `<p>${text(`“${quote || String(it.text).trim()}”`)}${it.label ? text(it.label) : ""} ${cite(it.page)}`;
+            html += under ? `${line}<br>${grey(under)}${comment ? `<br>${comment}` : ""}</p>\n` : `${line}${comment ? ` ${comment}` : ""}</p>\n`;
           }
         } else if (it.kind === "insight") {
           if (it.question) html += `<p><strong>${text(it.question)}</strong></p>\n`;
@@ -834,6 +849,17 @@ ReadINYidu.bridge = {
       }
     }
     return `<div data-citation-items="${encodeURIComponent(JSON.stringify([{ uris, itemData }]))}" data-schema-version="9">${html}</div>`;
+  },
+
+  // Zotero's own template for a highlight: quote, citation and comment in one paragraph.
+  PLAIN_TEMPLATE: /^\s*<p>\s*\{\{\s*highlight\s*\}\}\s*\{\{\s*citation\s*\}\}\s*\{\{\s*comment\s*\}\}\s*<\/p>\s*$/,
+
+  // The translation goes on the line below the quote, the person's thought on the line below that, all in one paragraph.
+  // Someone who changed Zotero's template keeps their layout: the translation then gets a paragraph of its own after it.
+  addUnder(written, translation, thought, plain) {
+    const end = plain ? written.lastIndexOf("</p>") : -1;
+    if (end < 0) return `${written}\n<p>${translation}</p>${thought ? `\n<p>${thought}</p>` : ""}`;
+    return `${written.slice(0, end)}<br>${translation}${thought ? `<br>${thought}` : ""}${written.slice(end)}`;
   },
 
   // The Zotero highlight ReadIN's highlight was saved as (only a live one on this PDF).

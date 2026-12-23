@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.19.0 · 2026-12-23 · Notes can have the translation
+
+A ReadIN user (12-23) reads papers in English and wanted the translation in the "ReadIN 笔记" note, but the note only had the English.
+
+- When ReadIN writes that note, a highlight can now have ReadIN's translation: in place of the paper's own words (`quote`), or on a line
+  of its own below them, in grey, with your own thought on the line after that (`under`). You choose in ReadIN (needs v0.NOTETR or later).
+- Either way the highlight stays linked to its spot in the PDF, with the same live citation and page number.
+- Without either, the note is letter for letter what it was, so nothing changes until you choose it in ReadIN.
+- If you changed Zotero's own template for highlights, your layout is kept, and the translation gets a paragraph of its own after it.
+- Zotero's notes have no smaller type, so grey is what tells the translation from your own words.
+- Local API 14 (`quote` and `under` on highlights in `/readin/notes/save`). Older ReadIN pages never send them; an older plugin ignores
+  them and writes the paper's own words. No new permissions.
+- Tested on TESTEDON.
+
 ## 0.18.1 · 2026-12-22 · "Open in ReadIN" opens the installed app
 
 A ReadIN user (12-21) had installed ReadIN as an app from the browser, but "Open in ReadIN" still opened a browser tab. A web address

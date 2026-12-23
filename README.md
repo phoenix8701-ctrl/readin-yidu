@@ -43,6 +43,8 @@
 
 **EPUB 电子书也行（插件 0.13 起）：** 只存了 EPUB 的条目，ReadIN 的书架「文献」看法里也列出来（带「EPUB」小标签），右键「在 ReadIN 打开」或在 Zotero 的 EPUB 阅读器顶栏点「ReadIN」，照电子书读（翻译、高亮、想法、问 AI 都照常）；高亮和想法写进这本书下面的「ReadIN 笔记」。
 
+**笔记里写译文（插件 0.19 起）：** 在 ReadIN 的设置 →「Zotero 与文献」打开「高亮和想法也写成 Zotero 笔记」，论文下面会有一条「ReadIN 笔记」。它里面写原文、译文，还是两样都要，可以自己选；点一下照样跳到 PDF 上那一处。
+
 **改论文名（插件 0.8 起）：** Zotero 认出来的论文名不准时，在 ReadIN 书架「文献」看法里鼠标停在那一行、点标题旁的「✎」改，Zotero 里那一条跟着改（「书目」窗口里改作者、年份也一样，只写改了的那几项）。
 
 读的时候 Zotero 要开着。
@@ -92,7 +94,7 @@ ReadIN 里左下角的「吐槽一下」也能直接写给我，我在后台看�
 2. Open Zotero, choose Tools → Plugins from the menu, and drag the file into the window. When "ReadIN 译读" shows up in the list, it's installed. If it won't drop (you see a 🚫), click the gear ⚙ at the top right of that window, choose Install Plugin From File…, and pick the file you downloaded.
 3. In Chrome or Edge, [open ReadIN with AI ready](https://beta.anqapdf.app/#ref=cze3sewgik). Click "Connect Zotero" at the top; when Chrome asks about your local network, click Allow. Safari on the Mac can't connect to Zotero (it doesn't let websites reach Zotero on your computer), so please use Chrome or Edge.
 
-Then open a paper either way: right-click it in your library and choose "Open in ReadIN" (「ReadIN で開く」 in Japanese Zotero, 「ReadIN에서 열기」 in Korean, 「在 ReadIN 中開啟」 in Traditional Chinese), or, if you're already reading it in Zotero, click "ReadIN" at the right of the toolbar. EPUB books work too (plugin 0.13+): they open in ReadIN as e-books, and your highlights and thoughts go into the "ReadIN 笔记" note under the book. Web snapshots work too (plugin 0.7+): items with only a saved web page open in ReadIN as clean text with an outline; highlights and thoughts go into the item's "ReadIN 笔记" note. Renaming a paper in ReadIN (plugin 0.8+: the ✎ next to its title in Library › Papers) renames it in Zotero too. In mainland China, use the [China version](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero) (its AI works in mainland China) and [download the plugin here](https://cn-beta.anqapdf.app/yidu/readin-yidu.xpi).
+Then open a paper either way: right-click it in your library and choose "Open in ReadIN" (「ReadIN で開く」 in Japanese Zotero, 「ReadIN에서 열기」 in Korean, 「在 ReadIN 中開啟」 in Traditional Chinese), or, if you're already reading it in Zotero, click "ReadIN" at the right of the toolbar. EPUB books work too (plugin 0.13+): they open in ReadIN as e-books, and your highlights and thoughts go into the "ReadIN 笔记" note under the book. Web snapshots work too (plugin 0.7+): items with only a saved web page open in ReadIN as clean text with an outline; highlights and thoughts go into the item's "ReadIN 笔记" note. The "ReadIN 笔记" note can have the original text, the translation or both (plugin 0.19+: ReadIN Settings → "Zotero & papers"); a click still takes you to the spot in the PDF. Renaming a paper in ReadIN (plugin 0.8+: the ✎ next to its title in Library › Papers) renames it in Zotero too. In mainland China, use the [China version](https://cn-beta.anqapdf.app/#invite=CN-T294-ZYYF-E8P6&from=zotero) (its AI works in mainland China) and [download the plugin here](https://cn-beta.anqapdf.app/yidu/readin-yidu.xpi).
 
 **Contact**: Phoenix@anqalabs.org, or "Feedback" at the bottom left of ReadIN.
 

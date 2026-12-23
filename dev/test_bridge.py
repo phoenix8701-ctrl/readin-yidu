@@ -44,7 +44,7 @@ def main():
 
         print("who may connect")
         status, body = z.call("GET", "/readin/ping")
-        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 13 and body.get("update") is True, body)
+        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 14 and body.get("update") is True, body)
         check("answer allows that page (CORS)", z.last_headers.get("Access-Control-Allow-Origin") == "https://beta.anqapdf.app", z.last_headers)
         for origin in ["https://cn-beta.anqapdf.app", "https://readin.cc"]:
             status, _ = z.call("GET", "/readin/ping", origin=origin)
@@ -411,7 +411,7 @@ def main():
 
         print("notes with live citations (v0.5.0)")
         status, body = z.call("GET", "/readin/ping")
-        check("api 13 (v0.15.0 papers with their PDF, two-page highlights; v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 13, body)
+        check("api 14 (v0.19.0 translations in the ReadIN note; v0.15.0 papers with their PDF, two-page highlights; v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 14, body)
         # a ReadIN highlight with the page number printed on the paper
         status, body = z.call("POST", "/readin/annotations/save", {
             "attachmentKey": notes["pdf"],
@@ -478,6 +478,57 @@ def main():
         status, body = z.call("POST", "/readin/notes/save", {"parentKey": notes["item"], "noteKey": live_note, "sig": live_sig, "doc": doc})
         check("save again with the sig: same note", body.get("key") == live_note and not body.get("kept"), body)
         live_sig = body.get("sig")
+        # v0.19.0: the same note with ReadIN's translation instead of, or below, the paper's own words
+        def written(key):
+            return z.eval(f"""
+              const note = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{key}");
+              const Parser = typeof DOMParser !== "undefined" ? DOMParser : Zotero.getMainWindow().DOMParser;
+              const d = new Parser().parseFromString(note.getNote(), "text/html");
+              const ps = [...d.querySelectorAll("p")];
+              const session = Object.create(Zotero.Integration.Session.prototype);
+              const [, citations] = await session._processNote(note);
+              return {{
+                // one line per <br>, grey words in [ ]
+                lines: ps.map((p) => {{ const c = p.cloneNode(true); c.querySelectorAll("span[style]").forEach((s) => {{ s.textContent = "[" + s.textContent + "]"; }}); c.querySelectorAll("br").forEach((b) => b.replaceWith("|")); return c.textContent.replace(/\\s+/g, " ").trim(); }}),
+                grey: [...d.querySelectorAll("span[style]")].map((s) => s.getAttribute("style")),
+                marks: [...d.querySelectorAll("span.highlight[data-annotation]")].map((s) => ({{ key: JSON.parse(decodeURIComponent(s.dataset.annotation)).annotationKey, pos: JSON.parse(decodeURIComponent(s.dataset.annotation)).position, text: s.textContent }})),
+                word: citations.map((c) => c.citationItems[0].locator || null), html: note.getNote(),
+              }};
+            """)
+
+        def with_words(**extra):
+            changed = json.loads(json.dumps(doc))
+            for it in changed["sections"][1]["items"]:
+                it.update(extra)
+            return changed
+
+        before = written(live_note)
+        status, body = z.call("POST", "/readin/notes/save", {"parentKey": notes["item"], "noteKey": live_note, "sig": live_sig, "doc": with_words(quote="第一章 读书笔记 <u>a</u> & b")})
+        live_sig = body.get("sig")
+        shown = written(live_note)
+        check("quote (v0.19.0): the translation stands between the quotation marks, the paper's own words don't", shown["marks"][0]["text"] == "“第一章 读书笔记 <u>a</u> & b”" and not any("Notes on Reading" in l for l in shown["lines"][3:6]), shown["lines"])
+        check("…it still links to the same highlight at the same spot in the PDF, with the same page", [m["key"] for m in shown["marks"]] == [live_key] and shown["marks"][0]["pos"] == before["marks"][0]["pos"] and shown["word"] == before["word"], shown["marks"])
+        check("…the thought stays where it was, and nothing is grey", shown["lines"][3].endswith("这是想法") and "|" not in shown["lines"][3] and not shown["grey"], shown["lines"])
+        check("…a highlight Zotero doesn't have gets the translation too", "“第一章 读书笔记 <u>a</u> & b” " in shown["lines"][5], shown["lines"])
+        check("…same note, rewritten in place", body.get("key") == live_note and not body.get("kept"), body)
+        status, body = z.call("POST", "/readin/notes/save", {"parentKey": notes["item"], "noteKey": live_note, "sig": live_sig, "doc": with_words(under="第一章 <u>读书</u>笔记")})
+        live_sig = body.get("sig")
+        shown = written(live_note)
+        check("under (v0.19.0): the paper's words and the page, the translation in grey below, the thought below that", shown["lines"][3].startswith("“Chapter 1. Notes on Reading” (") and shown["lines"][3].endswith("|[第一章 <u>读书</u>笔记]|这是想法"), shown["lines"])
+        check("…the same for highlights Zotero doesn't have (with and without a thought)", shown["lines"][4].endswith("|[第一章 <u>读书</u>笔记]|译文上画的") and shown["lines"][5].endswith("|[第一章 <u>读书</u>笔记]"), shown["lines"])
+        check("…three grey lines, still one link to the PDF and 5 live citations", shown["grey"] == ["color: #777777"] * 3 and shown["marks"] == before["marks"] and shown["word"] == before["word"], [shown["grey"], shown["word"]])
+        check("…same note again", body.get("key") == live_note and not body.get("kept"), body)
+        # someone who changed Zotero's own template for highlights keeps their layout; the translation gets a paragraph of its own
+        z.eval("""Zotero.Prefs.set("annotations.noteTemplates.highlight", "<blockquote>{{highlight}}</blockquote><p>{{citation}} {{comment}}</p>"); return true;""")
+        status, body = z.call("POST", "/readin/notes/save", {"parentKey": notes["item"], "noteKey": live_note, "sig": live_sig, "doc": with_words(under="第一章")})
+        live_sig = body.get("sig")
+        shown = written(live_note)
+        z.eval("""Zotero.Prefs.clear("annotations.noteTemplates.highlight"); return true;""")
+        check("…with the person's own highlight template: their layout, thought included, then the translation", "这是想法" in shown["lines"][3] and "[" not in shown["lines"][3] and shown["lines"][4] == "[第一章]" and "<blockquote>" in shown["html"], shown["lines"])
+        status, body = z.call("POST", "/readin/notes/save", {"parentKey": notes["item"], "noteKey": live_note, "sig": live_sig, "doc": doc})
+        live_sig = body.get("sig")
+        shown = written(live_note)
+        check("back to neither: letter for letter the note it was (nothing of the translation left)", shown["html"] == before["html"] and body.get("key") == live_note, [shown["html"][:600], before["html"][:600]])
         # Zotero's note editor rewrites markup and refreshes citation text: not an edit
         z.eval(f"""
           const note = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{live_note}");
