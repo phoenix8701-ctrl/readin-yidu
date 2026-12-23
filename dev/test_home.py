@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zotero_kit import TestZotero  # noqa: E402
+from zotero_kit import PORT, TestZotero  # noqa: E402
 
 OLD, OLD_CN = "https://beta.anqapdf.app", "https://cn-beta.anqapdf.app"
 NEW, NEW_CN = "https://app.readin.cc", "https://cnapp.readin.cc"
@@ -77,7 +77,7 @@ def main():
         z.call("POST", "/readin/hello", {"browser": "chrome", "ready": True, "home": True}, origin=KR)
         check("a paper opened from the Korean address: that one is remembered", site(z) == KR, site(z))
 
-    with TestZotero(port=23149, tz="Asia/Seoul") as z:
+    with TestZotero(port=PORT + 10, tz="Asia/Seoul") as z:
         check("a computer in South Korea, never connected: the Korean address", site(z) == KR, site(z))
         z.call("POST", "/readin/hello", {"browser": "chrome", "ready": True, "home": True}, origin=OLD)
         check("a computer in South Korea that uses the usual address: it stays (their books are there)", site(z) == OLD, site(z))

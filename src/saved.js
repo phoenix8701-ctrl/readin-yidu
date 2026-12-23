@@ -1,4 +1,4 @@
-/* global Zotero, ReadINYidu, Services */
+/* global Zotero, ReadINYidu, Services, ChromeUtils */
 // v0.16.0 (ReadIN requirement 979): a short note in the corner of Zotero when ReadIN has put translated PDFs under a paper.
 // People click "Save to Zotero" in ReadIN and go to Zotero to look for the file, so this is where they need to hear it's there.
 // Zotero is in front → say it now. It isn't → say it when they come to Zotero, otherwise it would be gone before they see it.
@@ -82,9 +82,12 @@ ReadINYidu.saved = {
     ReadINYidu?.saved.soon();
   },
 
+  // v0.19.1: a timer that belongs to no window. Zotero 11 can have several main windows: a timer set in one and cleared in another
+  // stayed on, and the clearing could have stopped a timer of Zotero's own there (each window counts its timers from 1).
   soon() {
-    Zotero.getMainWindow()?.clearTimeout(this.timer);
-    this.timer = Zotero.getMainWindow()?.setTimeout(() => {
+    const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
       try {
         if (this.waiting.length && this.inFront()) this.show();
       } catch (e) {
@@ -123,7 +126,7 @@ ReadINYidu.saved = {
   },
 
   stop() {
-    Zotero.getMainWindow()?.clearTimeout(this.timer);
+    ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs").clearTimeout(this.timer);
     for (const win of [...this.watching]) this.removeFromWindow(win);
     this.waiting = [];
     this.close();

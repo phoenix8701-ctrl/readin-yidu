@@ -54,7 +54,7 @@
 - **两边都要开着**：ReadIN 和 Zotero 在你自己的电脑上直接连，不经过网络，所以要同时开着、在同一台电脑上。Zotero 里新画的高亮、框选（框公式、图表的方框）、便签、文本框、手绘，下次在 ReadIN 打开这篇时带过来（框选、便签、文本框在 ReadIN 里改了也会存回 Zotero，插件 0.6 起）。
 - **用哪个浏览器打开**：插件会记住你平时用 ReadIN 的浏览器（在那里配好了 ReadIN、连过 Zotero 的那个），「在 ReadIN 打开」就用它打开，不是电脑的默认浏览器（0.4 起；Windows、Mac 上的 Edge、Chrome、Firefox、Safari 等）。还没记住、或者打不开那个浏览器时，用电脑的默认浏览器。
 - **装成了应用**：在 Chrome 或 Edge 里把 ReadIN 装成了应用的，上次是在应用里用的，「在 ReadIN 打开」就直接进应用；后来又在浏览器标签页里用了，就换回标签页（0.18 起，要 ReadIN v0.999.18 以上）。插件会看一眼浏览器的资料文件夹里有没有 ReadIN 这个应用，只看有没有，不读里面的内容。应用 15 秒没反应，就改用浏览器打开。
-- **支持**：Zotero 7、8、9、10；电脑上的 Chrome 或 Edge（Safari 用不了）。国际版的 AI 在中国大陆、香港、澳门用不了，在这些地方请用大陆版（插件在大陆的时区会默认打开大陆版）。
+- **支持**：Zotero 7、8、9、10、11；电脑上的 Chrome 或 Edge（Safari 用不了）。国际版的 AI 在中国大陆、香港、澳门用不了，在这些地方请用大陆版（插件在大陆的时区会默认打开大陆版）。
 - **更新**：插件会自己更新：Zotero 每次打开时看一下有没有新版，有就装好，不用重启。想马上更新：Zotero 里「工具 → 插件」，点右上角的齿轮 →「检查更新」。ReadIN 发现插件太旧时，也会提醒你、能直接点「现在更新」（0.3 起）。
 - **隐私**：插件只回答 ReadIN 自己的网页，别的网站一律拒绝。它唯一连互联网的是检查新版：Zotero 打开时去 readin.cc 看一下有没有新版插件（和 Zotero 平时检查插件更新一样，不带你的文献和笔记）。代码开源、不混淆、没有统计。插件里有一串随机编号（0.18.1 起，第一次用时自己生成，和你的电脑、文献、身份都没有关系），只在你领取 ReadIN 免费试用时用来认「这个 Zotero 领过没有」。用 AI 功能时，你要翻译或提问的文字会经过 ReadIN 的服务发给 AI。
 - **收费**：插件免费。ReadIN 正式版有免费额度，用得多可以升级。
@@ -142,12 +142,16 @@ Then open a paper either way: right-click it in your library and choose "Open in
 - `src/ui.js`：右键菜单和阅读器按钮。
 - `python3 dev/test_bridge.py`：在一个隔开的测试用文献库里跑全部测试（不碰你平时用的那个）。
 - `python3 dev/test_toolbar_button.py`：阅读器顶栏的「ReadIN」按钮（插件启动前已经开着的 PDF、Zotero 重开时恢复的标签页，前面有个启动慢的插件 `dev/slow-plugin`；约 25 秒）。`dev/test_update.py`：插件自己更新。
+- `python3 dev/test_windows.py`：Zotero 11 的多个主窗口和文献库标签页（要 Zotero 11 以上，约 1 分钟）。
+- `NEW_ZOTERO=…/Zotero.app python3 dev/test_upgrade.py`：装着插件的人升级 Zotero 以后，插件还开不开着。Zotero 出新的大版本时先跑它。
 - `python3 build.py`：打包成 `dist/readin-yidu-x.y.z.xpi` 和 `dist/update.json`。
 
 本机入口的规则（2026-11-16 在 Zotero 10 + Chrome 157 上确认）：
 - 入口设 `allowRequestsFromUnsafeWebContent`，自己检查 `Origin`，只回答 ReadIN 的网址。
 - Zotero 7 还没有 `allowRequestsFromUnsafeWebContent`（Zotero 8 才加），网页来的请求一律回 403。插件在 Zotero 7 上只给自己的入口在 Zotero 检查前标上 `Zotero-Allowed-Request`（等于新版的那个开关），照旧自己检查 `Origin`；右键菜单 Zotero 7 没有 `MenuManager`，改成在主窗口的条目右键菜单最后加一行。
 - Zotero 7.0.15 及以前，本机服务的类叫 `DataListener`（7.0.16 重写成 `RequestHandler`），请求头的名字也是浏览器原来的大小写；插件两种都认（0.17.1）。改本机入口时，Zotero 7.0.3、7.0.32、最新版各测一遍（`YIDU_ZOTERO_APP=…/Zotero.app`）。
+- Zotero 11（底子换成 Firefox 153）上本机入口没有变，照旧能用。能开好几个主窗口，窗口里也可以没有文献库：别假设 `ZoteroPane.itemsView` 一直在，定时器别挂在某个窗口上。
+- **Zotero 出新的大版本时**：正式版会停用 `strict_max_version` 不够高的插件。在新版上测过以后，把 `manifest.json` 的 `strict_max_version` 和官网的 `yidu/update.json` 一起改（`build.py` 会写进去）。`update.json` 里写着哪一版，Zotero 就只给装着那一版的人放宽；装着更旧的，等 Zotero 每天那次检查（或插件自己开机时那次）把新版装上，关着的也会自己打开（0.19.0 → 0.19.1 真的升级试过）。
 - Zotero 对 `OPTIONS` 预检不回 CORS 头，所以只用不需要预检的请求：GET，和不设类型的 POST（正文是 JSON 文字）。
 - Zotero 的本机服务只能回文字，PDF 用 base64url 传。
 - Chrome 从网站访问本机要用户允许一次（本机网络权限）。

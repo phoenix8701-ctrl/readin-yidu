@@ -20,9 +20,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zotero_kit import REPO, TestZotero  # noqa: E402
+from zotero_kit import PORT, REPO, TestZotero  # noqa: E402
 
-PORT = 23209  # never 23119: that is the Zotero people use every day
+PORT = PORT + 70
 PLUGIN_ID = "yidu@readin.cc"
 SLOW = REPO / "dev" / "slow-plugin"
 SLOW_ID = "yidu-slow-test@readin.cc"
@@ -35,8 +35,13 @@ def check(name, ok, detail=""):
         failures.append(name)
 
 
+# In a window of its own? Zotero 11 opens a main window with only that tab, no library.
+ALONE = """
+  const alone = (r) => { const T = r._window?.Zotero_Tabs; return !r.tabID || Boolean(T?.isLibraryTab && !T._tabs.some((t) => T.isLibraryTab(t.id))); };
+"""
+
 # Every reader open now: in a tab or its own window, is its toolbar drawn, how many ReadIN buttons.
-READERS = """
+READERS = ALONE + """
   for (let i = 0; i < 80; i++) {
     const rs = Zotero.Reader._readers || [];
     if (rs.length && rs.every((r) => r._iframeWindow?.document?.querySelector('.toolbar .custom-sections'))) break;
@@ -44,7 +49,7 @@ READERS = """
   }
   await Zotero.Promise.delay(500);
   return (Zotero.Reader._readers || []).map((r) => ({
-    window: !r.tabID,
+    window: alone(r),
     buttons: r._iframeWindow?.document?.querySelectorAll('.toolbar .readin-yidu-open').length ?? null,
   }));
 """
@@ -74,7 +79,7 @@ class RestartingZotero(TestZotero):
             [self.binary, "-no-remote", "-profile", str(self.tmp / "profile"), "-ZoteroDebugText"],
             env=dict(os.environ, MOZ_HEADLESS="1"), stdout=self.log, stderr=subprocess.STDOUT,
         )
-        deadline = time.time() + 90
+        deadline = time.time() + int(os.environ.get("YIDU_WAIT") or 90)
         while time.time() < deadline:
             try:
                 if wait_for_plugin:
@@ -105,14 +110,15 @@ def main():
     z.start()
     try:
         print(f"test Zotero {z.ping['zotero']}, plugin {z.ping['version']}")
-        pdf_key = next(p["pdf"] for p in z.seed() if p["pdf"])
-        pdf_id = z.eval(f'return Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{pdf_key}").id')
+        pdf_key, other_key = [p["pdf"] for p in z.seed() if p["pdf"]][:2]
+        pdf_id, other_id = [z.eval(f'return Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{k}").id') for k in (pdf_key, other_key)]
 
         print("a PDF already open when the plugin starts")
         readers = z.eval(f"await Zotero.Reader.open({pdf_id});" + READERS)
         check("open a PDF: one button", readers == [{"window": False, "buttons": 1}], readers)
-        readers = z.eval(f"await Zotero.Reader.open({pdf_id}, null, {{ openInWindow: true }});" + READERS)
-        check("and in its own window: one button", sorted(r["buttons"] for r in readers) == [1, 1], readers)
+        # Another paper: Zotero 11 goes to the tab when the same PDF is open in one already
+        readers = z.eval(f"await Zotero.Reader.open({other_id}, null, {{ openInWindow: true }});" + READERS)
+        check("and one in its own window: one button", sorted(r["buttons"] for r in readers) == [1, 1], readers)
         z.eval(TOGGLE % "disable")
         readers = z.eval(READERS)
         check("plugin turned off: the open PDFs have no button left", [r["buttons"] for r in readers] == [0, 0], readers)
@@ -135,7 +141,7 @@ def main():
           } finally { Y.openInReadIN = real; }
           return got;""")
         check("the added button opens that paper in ReadIN", clicked == pdf_key, clicked)
-        z.eval("for (const r of [...Zotero.Reader._readers]) if (!r.tabID) r.close(); return 1;")
+        z.eval(ALONE + "for (const r of [...Zotero.Reader._readers]) if (!r.tabID) r.close(); else if (alone(r)) r._window.close(); return 1;")
 
         print("Zotero restarts with the PDF tab open, a slow plugin starting before ours")
         z.eval("await Zotero.Promise.delay(500); await Zotero.Session.save(); return 1;")

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zotero_kit import TEST_PDFS, TestZotero  # noqa: E402
+from zotero_kit import PORT, TEST_PDFS, TestZotero  # noqa: E402
 
 failures = []
 
@@ -981,6 +981,9 @@ def main():
         check("we know its DOI, Zotero's copy has none: same paper, not added twice", status == 200 and body.get("exists") is True and body.get("key") == zh_key, (status, body))
         status, body = z.call("POST", "/readin/add", {"doi": "10.5555/other.9", "csl": {**web, "DOI": "10.5555/other.9"}, "file": {"name": "x.pdf", "base64url": b64(pdf_bytes)}})
         check("same title but both have a DOI and they differ: another paper", status == 200 and body.get("exists") is False, (status, body))
+        # Every Zotero on this Mac shares this folder: another test running now, or one that was stopped halfway, may have files there
+        TEMP = "const out = []; for (const c of await IOUtils.getChildren(Zotero.getTempDirectory().path)) if (/readin-/.test(c)) out.push(c); return out;"
+        others = z.eval(TEMP)
         before = count()
         status, body = z.call("POST", "/readin/add", {"csl": zh, "file": {"name": "x.pdf", "base64url": b64(b"<html>Please sign in</html>")}})
         check("not a PDF: refused, nothing written", status == 400 and count() == before, (status, body))
@@ -990,7 +993,7 @@ def main():
         status, body = z.call("POST", "/readin/add", {"doi": "10.5555/disk.1", "csl": {"title": "The Disk Was Full"}, "file": {"name": "x.pdf", "base64url": b64(pdf_bytes)}})
         check("the PDF can't be written: no item left behind without it", status >= 400 and count() == before, (status, body, before, count()))
         z.eval("Zotero.Attachments.importFromFile = Zotero.__import; return true;")
-        left = z.eval("const out = []; for (const c of await IOUtils.getChildren(Zotero.getTempDirectory().path)) if (/readin-/.test(c)) out.push(c); return out;")
+        left = [f for f in z.eval(TEMP) if f not in others]
         check("no temporary files left", left == [], left)
         two = z.eval("""const add = () => Zotero.__readinYidu.bridge.oneAtATime(() => Zotero.__readinYidu.bridge.addPaper({ doi: "10.5555/twice.1", csl: { title: "Added From Two Tabs" } }));
           const [a, b] = await Promise.all([add(), add()]); return [a.key === b.key, a.exists, b.exists];""")
@@ -1025,7 +1028,7 @@ def main():
         check("after disabling: reader button gone", gone == 0, gone)
 
     print("never connected, in mainland China's time zone: open the mainland version (v0.1.2)")
-    with TestZotero(port=23149, tz="Asia/Shanghai") as cn:
+    with TestZotero(port=PORT + 10, tz="Asia/Shanghai") as cn:
         check("Asia/Shanghai: default is the mainland site", cn.ping["site"] == "https://cn-beta.anqapdf.app", cn.ping)
         check("another Zotero has another mark", re.fullmatch(r"[A-Za-z0-9]{24}", cn.ping.get("mark", "")) and cn.ping["mark"] != mark, cn.ping)
         cn.call("POST", "/readin/hello", {})

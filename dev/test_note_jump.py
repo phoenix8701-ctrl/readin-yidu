@@ -13,22 +13,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from zotero_kit import TestZotero  # noqa: E402
 
 SV = "const Services = Components.utils.getGlobalForObject(Zotero).Services;\n"
+# The note in a window of its own: a note window, or from Zotero 11 on a main window with only that note
 OPEN = SV + """
   const item = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, KEY); let w = Zotero.__shotWin;
-  if (w && !w.closed) { w.close(); await Zotero.Promise.delay(300); }
-  await Zotero.getMainWindow().ZoteroPane.openNoteWindow(item.id);
-  for (let i = 0; i < 60; i++) { await Zotero.Promise.delay(150);
-    const e = Services.wm.getEnumerator("zotero:note"); while (e.hasMoreElements()) { const x = e.getNext(); if (x.document.querySelector("note-editor")) w = x; }
-    if (w && w.document.querySelector("note-editor")?._iframe?.contentDocument?.querySelector(".ProseMirror h1")) break; }
-  Zotero.__shotWin = w; w.resizeTo(700, 800); await Zotero.Promise.delay(900); return true;"""
+  if (w && !w.closed) { w.close(); await Zotero.Promise.delay(300);
+    // Zotero 11 still counts the note as open for a moment, and fails when it's opened again right then
+    for (let i = 0; i < 100 && Zotero.Notes._editorInstances?.some((r) => r.itemID === item.id && r.viewMode === "tab"); i++) await Zotero.Promise.delay(100); }
+  const old = new Set(Zotero.getMainWindows());
+  await Zotero.getMainWindow().ZoteroPane.openNoteWindow(item.id); let ed = null; w = null;
+  const drawn = (x) => [...x.document.querySelectorAll("note-editor")].find((n) => n.item?.id === item.id && n._iframe?.contentDocument?.querySelector(".ProseMirror h1"));
+  for (let i = 0; i < 120 && !ed; i++) { await Zotero.Promise.delay(150);
+    const all = Zotero.getMainWindows().filter((x) => !old.has(x)); const e = Services.wm.getEnumerator("zotero:note"); while (e.hasMoreElements()) all.push(e.getNext());
+    for (const x of all) if ((ed = drawn(x))) { w = x; break; } }
+  Zotero.__shotWin = w; Zotero.__shotNote = ed; w.resizeTo(700, 800); await Zotero.Promise.delay(900); return true;"""
 CLICK = SV + """
-  const w = Zotero.__shotWin; const f = w.document.querySelector("note-editor")._iframe; const d = f.contentDocument; const cw = f.contentWindow; const zp = Zotero.getActiveZoteroPane();
-  const calls = []; const old = zp.viewPDF;
-  zp.viewPDF = (id, loc) => { calls.push([Zotero.Items.get(id).key, loc.position.pageIndex, JSON.stringify(loc.position.rects)]); return Promise.resolve(); };
+  const f = Zotero.__shotNote._iframe; const d = f.contentDocument; const cw = f.contentWindow; const panes = Zotero.getMainWindows().map((x) => x.ZoteroPane);
+  const calls = []; const old = panes.map((zp) => zp.viewPDF);
+  for (const zp of panes) zp.viewPDF = (id, loc) => { calls.push([Zotero.Items.get(id).key, loc.position.pageIndex, JSON.stringify(loc.position.rects)]); return Promise.resolve(); };
   const h = [...d.querySelectorAll(".highlight")][INDEX]; const b = h.getClientRects()[0];
-  for (const t of ["mousedown", "mouseup"]) cw.windowUtils.sendMouseEvent(t, b.left + 30, b.top + b.height / 2, 0, 1, 0);
+  const x = b.left + 30, y = b.top + b.height / 2; // Firefox 153 (Zotero 11) has the second one only
+  for (const t of ["mousedown", "mouseup"]) cw.windowUtils.sendMouseEvent ? cw.windowUtils.sendMouseEvent(t, x, y, 0, 1, 0) : cw.synthesizeMouseEvent(t, x, y, { button: 0, clickCount: 1 });
   await Zotero.Promise.delay(900); const pop = d.querySelector(".highlight-popup button"); pop?.click(); await Zotero.Promise.delay(400);
-  zp.viewPDF = old; return { calls, popup: Boolean(pop), text: h.textContent };"""
+  panes.forEach((zp, i) => { zp.viewPDF = old[i]; }); return { calls, popup: Boolean(pop), text: h.textContent };"""
 bad = 0
 def check(name, ok, detail=""):
     global bad

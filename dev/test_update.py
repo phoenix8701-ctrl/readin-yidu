@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zotero_kit import REPO, TestZotero  # noqa: E402
+from zotero_kit import PORT, REPO, TestZotero  # noqa: E402
 
 PLUGIN_ID = "yidu@readin.cc"
 failures = []
@@ -119,7 +119,7 @@ def main():
 
     try:
         print("1. ReadIN asks for an update")
-        with TestZotero(port=23141, xpi=old_xpi, prefs=insecure) as z:
+        with TestZotero(port=PORT + 2, xpi=old_xpi, prefs=insecure) as z:
             ping = z.ping
             api = int(re.search(r"API: (\d+)", (REPO / "src" / "bridge.js").read_text()).group(1))  # 接口版本跟着插件走(0.7.0 是 7)
             check(f"old copy runs: 0.0.1, can update (api {api}, update: true)", ping["version"] == "0.0.1" and ping["api"] == api and ping.get("update") is True, ping)
@@ -138,14 +138,14 @@ def main():
 
         print("2. checks by itself when Zotero starts")
         server.hits.clear()
-        with TestZotero(port=23141, xpi=old_xpi, prefs={**insecure, "extensions.readin-yidu.checkOnStart": True, "extensions.readin-yidu.checkDelay": 1}) as z:
+        with TestZotero(port=PORT + 2, xpi=old_xpi, prefs={**insecure, "extensions.readin-yidu.checkOnStart": True, "extensions.readin-yidu.checkDelay": 1}) as z:
             check("updated to 0.0.2 without anyone asking", wait_for_version(z, "0.0.2"), version_of(z))
             check("it read the update file", "/update.json" in server.hits, server.hits)
 
         print("3. automatic updates turned off")
         server.hits.clear()
         prefs = {**insecure, "extensions.readin-yidu.checkOnStart": True, "extensions.readin-yidu.checkDelay": 1, "extensions.update.autoUpdateDefault": False}
-        with TestZotero(port=23141, xpi=old_xpi, prefs=prefs) as z:
+        with TestZotero(port=PORT + 2, xpi=old_xpi, prefs=prefs) as z:
             time.sleep(8)
             check("start-up check leaves it alone (still 0.0.1)", version_of(z) == "0.0.1" and "/update.json" not in server.hits, (version_of(z), server.hits))
             server.broken = True

@@ -1,5 +1,27 @@
 # 更新记录
 
+## 0.19.1 · 2026-12-24 · Zotero 11
+
+Zotero 11 came out on December 21. It allows several main windows and library tabs, and moves from Firefox 140 to Firefox 153 underneath.
+
+- The plugin now says it works with Zotero 11. Zotero turns off a plugin that doesn't say so.
+- The update file on readin.cc now names the newest Zotero too. It used to leave that out, which Zotero reads as "any version" and says
+  it will stop accepting.
+- The timer behind the "saved" note in the corner no longer belongs to one window. With two windows open, it could be set in one and
+  cleared in the other.
+- On Zotero 11 the plugin loads its own files the way Zotero asks plugins to from now on; the old way still works there but will be switched
+  off. Zotero 7 to 10 keep the old way.
+- Nothing changes in how the plugin works. Same local API (14), no new permissions.
+- Upgraded a test Zotero 10.0.10 with the plugin to 11.0. With 0.19.0, the plugin stayed on if Zotero had looked for updates since it was
+  installed, and was off otherwise, until Zotero's own daily look. From now on, whoever is still on 0.19.0 gets 0.19.1 from that look, and
+  it turns itself on.
+- Tested on Zotero 11.0 (Mac): all 236 checks of the local API, the reader's button, real clicks in the note, installing and updating, and
+  two new tests: several windows and library tabs (`dev/test_windows.py`), and upgrading Zotero (`dev/test_upgrade.py`). On 10.0.10 again:
+  the same tests, except the one for several windows. Zotero 7 to 9 weren't run again: how the plugin loads there hasn't changed.
+- Tests only: Zotero 11 goes to the open tab when you ask for the same PDF in a window of its own, opens notes in main windows, and lost
+  `windowUtils.sendMouseEvent`; the reader and note tests now know. `YIDU_PORT` moves every port a test uses, so two versions of Zotero can be
+  tested at once.
+
 ## 0.19.0 · 2026-12-23 · Notes can have the translation
 
 A ReadIN user (12-23) reads papers in English and wanted the translation in the "ReadIN 笔记" note, but the note only had the English.

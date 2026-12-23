@@ -26,7 +26,10 @@ with zipfile.ZipFile(xpi, "w", zipfile.ZIP_DEFLATED) as z:
 update = {"addons": {plugin_id: {"updates": [{
     "version": version,
     "update_link": f"{DOWNLOAD_BASE}/{xpi.name}",
-    "applications": {"zotero": {"strict_min_version": manifest["applications"]["zotero"]["strict_min_version"]}},
+    # Both ends (v0.19.1). Zotero takes the newest version allowed from here too, for the copy already installed: when only this number
+    # has to change for a new Zotero, change it here and on readin.cc, no new plugin needed. Left out it means "any version", which
+    # Zotero says it will stop accepting.
+    "applications": {"zotero": {k: manifest["applications"]["zotero"][k] for k in ("strict_min_version", "strict_max_version")}},
 }]}}}
 (dist / "update.json").write_text(json.dumps(update, indent=2) + "\n")
 print(f"{xpi.relative_to(ROOT)} ({xpi.stat().st_size // 1024} KB), dist/update.json")

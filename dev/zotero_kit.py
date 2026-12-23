@@ -22,15 +22,20 @@ REPO = Path(__file__).resolve().parent.parent
 TESTKIT = REPO / "dev" / "testkit"
 TEST_PDFS = REPO / "dev" / "test-pdfs"
 ORIGIN = "https://beta.anqapdf.app"
+PATIENCE = int(os.environ.get("YIDU_WAIT") or 60)  # seconds; a very busy Mac needs longer (YIDU_WAIT=240)
+PORT = int(os.environ.get("YIDU_PORT") or 23139)  # never 23119; tests that need another one count on from here, so two can run at once
 
 
 class TestZotero:
-    def __init__(self, port=int(os.environ.get("YIDU_PORT") or 23139), app=None, test_origins="", tz=None, xpi=None, prefs=None):
+    def __init__(self, port=PORT, app=None, test_origins="", tz=None, xpi=None, prefs=None,
+                 home=None, plugin_runs=True):
         # YIDU_ZOTERO_APP=/path/to/Zotero.app runs the tests on another Zotero (e.g. a copy of Zotero 9, v0.5.1)
         app = app or os.environ.get("YIDU_ZOTERO_APP") or "/Applications/Zotero.app"
         self.port = port
         self.xpi = xpi  # install this .xpi instead of the source folder (test_update.py builds small ones)
         self.extra_prefs = prefs or {}
+        self.home = Path(home) if home else None  # keep the profile and data here between runs (test_upgrade.py: the same person, a newer Zotero)
+        self.plugin_runs = plugin_runs  # False: don't wait for the plugin, it may be turned off (test_upgrade.py)
         self.tz = tz  # e.g. "Asia/Shanghai": start the test Zotero in another time zone
         self.binary = str(Path(app) / "Contents" / "MacOS" / "zotero")
         self.test_origins = test_origins
@@ -45,12 +50,15 @@ class TestZotero:
         self.stop()
 
     def start(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="yidu-zotero-"))
+        self.tmp = self.home or Path(tempfile.mkdtemp(prefix="yidu-zotero-"))
         profile, data = self.tmp / "profile", self.tmp / "data"
-        (profile / "extensions").mkdir(parents=True)
-        data.mkdir()
+        again = profile.exists()  # a second run in the same home: what is installed stays as Zotero left it
+        (profile / "extensions").mkdir(parents=True, exist_ok=True)
+        data.mkdir(exist_ok=True)
         # YIDU_XPI=dist/readin-yidu-x.y.z.xpi tests the packaged file instead of the source folder.
-        if self.xpi:
+        if again:
+            pass
+        elif self.xpi:
             shutil.copy(self.xpi, profile / "extensions" / "yidu@readin.cc.xpi")
         elif os.environ.get("YIDU_XPI"):
             shutil.copy(REPO / os.environ["YIDU_XPI"], profile / "extensions" / "yidu@readin.cc.xpi")
@@ -91,20 +99,25 @@ class TestZotero:
             [self.binary, "-no-remote", "-profile", str(profile), "-ZoteroDebugText"],
             env=env, stdout=self.log, stderr=subprocess.STDOUT,
         )
-        deadline = time.time() + 60
+        deadline = time.time() + PATIENCE
         while time.time() < deadline:
             try:
+                if not self.plugin_runs:
+                    self.eval("return 1;")
+                    self.ping = None
+                    self.wait_for_list()
+                    return
                 status, body = self.call("GET", "/readin/ping")
                 if status == 200:
                     self.ping = body
                     self.wait_for_list()
                     return
-            except OSError:
+            except (OSError, RuntimeError, ValueError):
                 pass
             if self.proc.poll() is not None:
                 raise RuntimeError("test Zotero quit; log: " + str(self.tmp / "zotero.log"))
             time.sleep(0.5)
-        raise RuntimeError("test Zotero did not answer within 60 s")
+        raise RuntimeError(f"test Zotero did not answer within {PATIENCE} s")
 
     def wait_for_list(self):
         """Wait until the main window has drawn its list of papers. On Zotero 7, moving a note to the trash or opening a PDF before
@@ -121,7 +134,7 @@ class TestZotero:
                 self.proc.kill()
         if getattr(self, "log", None):
             self.log.close()
-        if getattr(self, "tmp", None) and not os.environ.get("KEEP_TEST_ZOTERO"):
+        if getattr(self, "tmp", None) and not self.home and not os.environ.get("KEEP_TEST_ZOTERO"):
             shutil.rmtree(self.tmp, ignore_errors=True)
 
     def call(self, method, path, body=None, origin=ORIGIN, headers=None):
@@ -137,7 +150,7 @@ class TestZotero:
         for k, v in (headers or {}).items():
             req.add_header(k, v)
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=max(30, PATIENCE // 2)) as r:
                 raw, status, self.last_headers = r.read(), r.status, dict(r.headers)
         except urllib.error.HTTPError as e:
             raw, status, self.last_headers = e.read(), e.code, dict(e.headers)
@@ -152,7 +165,7 @@ class TestZotero:
         req = urllib.request.Request(self.base + "/readin-test/eval", data=js.encode("utf-8"), method="POST")
         req.add_header("Content-Type", "text/plain;charset=UTF-8")
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=PATIENCE) as r:
                 result = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             result = json.loads(e.read().decode("utf-8"))
