@@ -37,7 +37,9 @@
 **装好以后，两种方法都能打开一篇论文：**
 
 - 在文库里**右键**一篇论文，选「在 ReadIN 打开」（繁体中文的 Zotero 里叫「在 ReadIN 中開啟」，日语的叫「ReadIN で開く」，韩语的叫「ReadIN에서 열기」，英文的叫「Open in ReadIN」）；
-- 已经在 Zotero 里看这篇论文了？直接点顶栏右边的「**ReadIN**」。
+- 已经在 Zotero 里看这篇论文了？直接点顶栏右边的「**ReadIN**」。在 Zotero 10、11 里，右键它的标签也行（插件 0.20 起）。
+
+**从正在看的那一页接着读（插件 0.20 起）：** PDF 正开在 Zotero 里，在 ReadIN 里又没读过的，打开就在 Zotero 里看的那一页；想从头读，点底下的「从第 1 页开始」。在 ReadIN 里读过的，照旧回到上次读到的地方。（要 ReadIN v1.107 以上）
 
 **网页快照也行（插件 0.7 起）：** 没有 PDF、只存了网页快照的条目（比如用浏览器扩展翻好再存进 Zotero 的网页），一样右键「在 ReadIN 打开」，或者打开快照点顶栏的「ReadIN」。ReadIN 把它整理成干净的正文，左边是大纲，扩展翻好的中文照样显示；高亮和想法写进这篇下面的「ReadIN 笔记」。
 
@@ -142,6 +144,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 - `src/ui.js`：右键菜单和阅读器按钮。
 - `python3 dev/test_bridge.py`：在一个隔开的测试用文献库里跑全部测试（不碰你平时用的那个）。
 - `python3 dev/test_toolbar_button.py`：阅读器顶栏的「ReadIN」按钮（插件启动前已经开着的 PDF、Zotero 重开时恢复的标签页，前面有个启动慢的插件 `dev/slow-plugin`；约 25 秒）。`dev/test_update.py`：插件自己更新。
+- `python3 dev/test_page.py`：从 Zotero 里看的那一页接着读、标签右键菜单（约 20 秒）。
 - `python3 dev/test_windows.py`：Zotero 11 的多个主窗口和文献库标签页（要 Zotero 11 以上，约 1 分钟）。
 - `NEW_ZOTERO=…/Zotero.app python3 dev/test_upgrade.py`：装着插件的人升级 Zotero 以后，插件还开不开着。Zotero 出新的大版本时先跑它。
 - `python3 build.py`：打包成 `dist/readin-yidu-x.y.z.xpi` 和 `dist/update.json`。

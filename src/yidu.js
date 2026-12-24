@@ -265,9 +265,43 @@ ReadINYidu = {
     return this.pdfsOf(item)[0] || this.epubsOf(item)[0] || this.snapshotsOf(item)[0] || null;
   },
 
+  // v0.20.0 (ReadIN requirement 1233): the page a PDF is open at in Zotero, counted from 1; 0 when it isn't open (or isn't a PDF).
+  // Zotero also remembers the page of papers closed long ago, which is often the last page of the references, so only a PDF
+  // that is open now counts. from: what was clicked, the reader itself or its tab's id (the same PDF can be open twice, at
+  // different pages). The reader knows the page right away; what Zotero has stored is a moment behind, and is only used for a tab
+  // it reopened from last time and hasn't loaded yet.
+  openPage(att, from = null) {
+    try {
+      if (!att || !this.isPDF(att)) return 0;
+      const readers = (Zotero.Reader._readers || []).filter((r) => r.itemID === att.id && !r._isTabClosed);
+      const reader = readers.find((r) => r === from || (from && r.tabID === from)) || readers[0];
+      let index = reader?._internalReader?._state?.primaryViewStats?.pageIndex;
+      if (!Number.isInteger(index)) index = reader || this.hasTab(att) ? att.getAttachmentLastPageIndex() : null;
+      return Number.isInteger(index) && index >= 0 ? index + 1 : 0;
+    } catch (e) {
+      Zotero.logError(e); // the page is only a nicety: open the paper all the same
+      return 0;
+    }
+  },
+
+  hasTab(att) {
+    return (Zotero.getMainWindows?.() || []).some((win) => win.Zotero_Tabs?._tabs?.some((tab) => tab.data?.itemID === att.id));
+  },
+
+  // The page ReadIN should start this PDF at, when "Open in ReadIN" was clicked just now while it was open in Zotero (0: say nothing).
+  // It travels in the answer to /readin/item, not in the address: a ReadIN page from before this version doesn't know an address
+  // with a page in it and would open nothing.
+  asked: null,
+  ASKED_FOR: 10 * 60 * 1000,
+  askedPage(key) {
+    const { asked } = this;
+    return asked && asked.key === key && Date.now() - asked.at < this.ASKED_FOR ? asked.page : 0;
+  },
+
   // Returns "edge", "chrome", …, "default", or "app:edge" / "app:chrome" when it opened in the installed app (v0.18.0).
-  async openInReadIN(attachmentKey) {
+  async openInReadIN(attachmentKey, { page = 0 } = {}) {
     const url = `${this.site()}/#zotero=${encodeURIComponent(attachmentKey)}`;
+    this.asked = page > 1 ? { key: attachmentKey, page, at: Date.now() } : null;
     this.stopWaiting();
     const app = await this.launchApp(url).catch((e) => {
       Zotero.debug(`ReadIN 译读: couldn't open the installed app (${e}), using the browser`);

@@ -1,8 +1,10 @@
 /* global Zotero, ReadINYidu */
-// "Open in ReadIN": right-click menu on a paper, and a button in the reader's toolbar (PDF; v0.7.0 web snapshots too; v0.13.0 EPUB books too).
+// "Open in ReadIN": right-click menu on a paper, a button in the reader's toolbar (PDF; v0.7.0 web snapshots too; v0.13.0 EPUB books too),
+// and the right-click menu of a tab (v0.20.0; Zotero 8 and later).
 
 ReadINYidu.ui = {
   menuID: null,
+  tabMenuID: null,
   toolbarHandler: null,
   BUTTON: "readin-yidu-open",
 
@@ -26,9 +28,28 @@ ReadINYidu.ui = {
               context.setVisible(items.length === 1 && Boolean(Y.readable(items[0])));
             },
             onCommand: (event, context) => {
-              const att = Y.readable(context.items[0]);
-              if (att) Y.openInReadIN(att.key).catch((e) => Zotero.logError(e));
+              this.open(Y.readable(context.items[0]));
             },
+          }],
+        });
+      }
+    } catch (e) {
+      Zotero.logError(e);
+    }
+    // v0.20.0: on a tab too. Zotero 7 builds that menu anew each time and has no door for plugins there: it goes without.
+    try {
+      if (Zotero.MenuManager) {
+        this.tabMenuID = Zotero.MenuManager.registerMenu({
+          menuID: "readin-yidu-open-tab",
+          pluginID: Y.id,
+          target: "main/tab",
+          menus: [{
+            menuType: "menuitem",
+            onShowing: (event, context) => {
+              context.menuElem.setAttribute("label", Y.t("open"));
+              context.setVisible(Boolean(this.inTab(context)));
+            },
+            onCommand: (event, context) => this.open(this.inTab(context), context.tabID),
           }],
         });
       }
@@ -52,9 +73,11 @@ ReadINYidu.ui = {
 
   stop() {
     if (this.menuID) Zotero.MenuManager.unregisterMenu(this.menuID);
+    if (this.tabMenuID) Zotero.MenuManager.unregisterMenu(this.tabMenuID);
     for (const win of [...(this.windowMenus?.keys() || [])]) this.removeFromWindow(win);
     if (this.toolbarHandler) Zotero.Reader.unregisterEventListener("renderToolbar", this.toolbarHandler);
     this.menuID = null;
+    this.tabMenuID = null;
     this.windowMenus = null;
     this.toolbarHandler = null;
     // Take our buttons off the readers still open (an update starts the new copy right away, and it adds its own).
@@ -69,6 +92,19 @@ ReadINYidu.ui = {
         Zotero.logError(e);
       }
     }
+  },
+
+  // Open this PDF (EPUB, web snapshot) in ReadIN, at the page it is open at in Zotero (v0.20.0; ReadIN follows only the first time).
+  // from: the reader or the id of the tab that was clicked.
+  open(att, from = null) {
+    const Y = ReadINYidu;
+    if (att) Y.openInReadIN(att.key, { page: Y.openPage(att, from) }).catch((e) => Zotero.logError(e));
+  },
+
+  // What a tab shows, if ReadIN can read it. A library tab has no item (Zotero 10 hands over [false]), a note tab has a note.
+  inTab(context) {
+    const item = context.items?.[0];
+    return item ? ReadINYidu.readable(item) : null;
   },
 
   hasMenu() {
@@ -90,8 +126,7 @@ ReadINYidu.ui = {
     item.setAttribute("label", Y.t("open"));
     const selected = () => win.ZoteroPane?.getSelectedItems?.() || [];
     item.addEventListener("command", () => {
-      const att = Y.readable(selected()[0]);
-      if (att) Y.openInReadIN(att.key).catch((e) => Zotero.logError(e));
+      this.open(Y.readable(selected()[0]));
     });
     const onShowing = (event) => {
       if (event.target !== popup) return; // a submenu opening
@@ -161,8 +196,7 @@ ReadINYidu.ui = {
     button.textContent = "ReadIN";
     button.style.cssText = "width:auto;padding:0 8px;font-weight:600;font-size:12px;";
     button.addEventListener("click", () => {
-      const item = Zotero.Items.get(reader.itemID);
-      if (item) Y.openInReadIN(item.key).catch((e) => Zotero.logError(e));
+      this.open(Zotero.Items.get(reader.itemID), reader);
     });
     return button;
   },

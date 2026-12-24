@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 14, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 15, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -29,6 +29,7 @@ ReadINYidu.bridge = {
   // runs onto the next page is drawn on both pages)
   // 14 (v0.19.0): a highlight in a { doc } note can carry { quote } (ReadIN's translation, written between the quotation marks in place
   // of the paper's own words) or { under } (the translation on a line of its own below them)
+  // 15 (v0.20.0): /readin/item says { page } when "Open in ReadIN" was just clicked on a PDF open in Zotero: the page it is open at
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -68,7 +69,9 @@ ReadINYidu.bridge = {
     get("/readin/items", (q) => this.items(q.get("collection"), q.get("keys")));
     get("/readin/item", (q) => {
       Y.appAnswered(q.get("key")); // the first thing ReadIN asks when it opens a paper
-      return this.itemInfo(q.get("key"));
+      const info = this.itemInfo(q.get("key"));
+      const page = Y.askedPage(info.pdf?.key);
+      return page ? { ...info, page } : info;
     });
     post("/readin/item/update", (body) => this.updateItem(body));
     get("/readin/file", (q) => this.file(q.get("key")));

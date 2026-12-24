@@ -44,7 +44,7 @@ def main():
 
         print("who may connect")
         status, body = z.call("GET", "/readin/ping")
-        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 14 and body.get("update") is True, body)
+        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 15 and body.get("update") is True, body)
         check("answer allows that page (CORS)", z.last_headers.get("Access-Control-Allow-Origin") == "https://beta.anqapdf.app", z.last_headers)
         for origin in ["https://cn-beta.anqapdf.app", "https://readin.cc"]:
             status, _ = z.call("GET", "/readin/ping", origin=origin)
@@ -411,7 +411,7 @@ def main():
 
         print("notes with live citations (v0.5.0)")
         status, body = z.call("GET", "/readin/ping")
-        check("api 14 (v0.19.0 translations in the ReadIN note; v0.15.0 papers with their PDF, two-page highlights; v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 14, body)
+        check("api 15 (v0.20.0 the page open in Zotero; v0.19.0 translations in the ReadIN note; v0.15.0 papers with their PDF, two-page highlights; v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 15, body)
         # a ReadIN highlight with the page number printed on the paper
         status, body = z.call("POST", "/readin/annotations/save", {
             "attachmentKey": notes["pdf"],

@@ -1,5 +1,20 @@
 # 更新记录
 
+## 0.20.0 · 2026-12-24 · Read on from the page you were on
+
+You have a PDF open at page 7 in Zotero and click "Open in ReadIN": ReadIN used to start at page 1.
+
+- The plugin now remembers which page that PDF is open at when you click (the button in the reader, a right-click on the tab or on the
+  paper) and tells ReadIN when it asks for the paper. ReadIN follows only for a paper it hasn't read yet (ReadIN v1.107 and later);
+  a paper you have read there opens where you left off, as before.
+- Only when the PDF is open in Zotero at that moment. Zotero also remembers the page of papers closed long ago, often the last page of the
+  references; that isn't passed on.
+- Right-click a tab in Zotero: "Open in ReadIN" is there too (PDF, EPUB and web snapshot tabs). Tested on Zotero 10 and 11. Zotero 7 has no
+  way for a plugin to add to that menu, so nothing changes there.
+- Local API 15: `/readin/item` can carry `page` (counted from 1; left out on page 1), for 10 minutes after the click. The address the browser
+  opens is the same as before, so an older ReadIN page simply ignores it. No new permissions, nothing sent anywhere else.
+- Tested on Zotero 10.0.10 and 11.0 (Mac): the new `dev/test_page.py` and all the earlier tests. Zotero 7 to 9 and Windows weren't run.
+
 ## 0.19.1 · 2026-12-24 · Zotero 11
 
 Zotero 11 came out on December 21. It allows several main windows and library tabs, and moves from Firefox 140 to Firefox 153 underneath.
