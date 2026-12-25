@@ -7,7 +7,7 @@ function uninstall() {}
 
 async function startup({ id, version, rootURI }) {
   await Zotero.initializationPromise;
-  for (const file of ["yidu.js", "bridge.js", "ui.js", "saved.js", "updater.js"]) {
+  for (const file of ["yidu.js", "bridge.js", "ui.js", "saved.js", "reading.js", "updater.js"]) {
     // v0.19.1: Zotero 11 (Firefox 153) will stop loading scripts from inside a plugin's file without allowUnsafeURL.
     // Zotero 7 to 10 keep the call they have always had.
     if (parseInt(Zotero.version) >= 11) Services.scriptloader.loadSubScriptWithOptions(rootURI + "src/" + file, { allowUnsafeURL: true });

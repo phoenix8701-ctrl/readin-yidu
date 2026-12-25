@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 15, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 16, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -30,6 +30,7 @@ ReadINYidu.bridge = {
   // 14 (v0.19.0): a highlight in a { doc } note can carry { quote } (ReadIN's translation, written between the quotation marks in place
   // of the paper's own words) or { under } (the translation on a line of its own below them)
   // 15 (v0.20.0): /readin/item says { page } when "Open in ReadIN" was just clicked on a PDF open in Zotero: the page it is open at
+  // 16 (v0.21.0): /readin/reading takes how long papers were read in ReadIN (reading.js); ping says { reading, style } (Ethereal Style is there)
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -43,6 +44,7 @@ ReadINYidu.bridge = {
       ok: true, plugin: "readin-yidu", version: Y.version, api: this.API, zotero: Zotero.version, site: Y.site(),
       menu: Y.ui.hasMenu(), update: true, browser: Y.pref("browser", ""), home: true,
       mark: Y.mark(),
+      reading: true, style: Boolean(Y.reading.styleStorage()),
     }));
     // ReadIN says hello when it connects, so "Open in ReadIN" opens the same ReadIN (international or mainland).
     // v0.4.0: and in the same browser. ReadIN sends { browser, ready }: ready is true only when ReadIN is set up in that browser
@@ -84,6 +86,8 @@ ReadINYidu.bridge = {
     get("/readin/translations", (q) => this.translations(q.get("key")));
     post("/readin/attach", (body) => this.attach(body));
     post("/readin/open", (body) => this.open(body));
+    // v0.21.0: how long papers were read in ReadIN (only when its switch is on)
+    post("/readin/reading", (body) => Y.reading.save(body));
     // v0.3.0: ReadIN found the plugin too old → update now through Zotero's add-on manager (updater.js)
     post("/readin/update", () => Y.updater.check({ manual: true }));
     // v0.9.0: a paper found from a reference in ReadIN goes into Zotero

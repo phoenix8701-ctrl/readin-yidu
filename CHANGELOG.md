@@ -1,5 +1,25 @@
 # 更新记录
 
+## 0.21.0 · 2026-12-25 · Reading time from ReadIN, in Zotero too
+
+What you read in ReadIN never counted in Zotero: Ethereal Style and the like only time Zotero's own reader. Someone who reads in ReadIN
+asked for it back ("it feels like getting somewhere").
+
+- ReadIN can now hand over how long you read each paper (its switch "Reading time in Zotero too", off unless you turn it on; ReadIN v1.156
+  and later). It goes to three places; one that can't be written is skipped:
+  - Zotero's own "Last Read" date (Zotero 10 and later), so the paper is in "Recently Read" too. Only ever moved later.
+  - A column of ours, "ReadIN Time". Right-click the column titles in Zotero to show it. It sorts by time. It's there once ReadIN has sent
+    something. The numbers are in one small file in Zotero's data folder (`readin-reading-time.json`), never in Extra.
+  - Ethereal Style, if you have it: ReadIN's seconds are added page by page to its own, so its coloured bar and "Reading Time" include them.
+    What we added is kept in the same note, so the same reading is never added twice, also on a second computer. If Ethereal Style writes
+    back older numbers from memory (it does while the paper is open in Zotero), what went missing is added again the next time ReadIN sends
+    something, and when Zotero starts. Turned off "record reading progress" there, or cleared a paper: left alone.
+- Local API 16: `POST /readin/reading`; `/readin/ping` says `reading: true` and `style` (Ethereal Style is there). No new permissions,
+  and the plugin sends nothing anywhere else. Date Modified of your papers stays as it was.
+- Tested on a Mac with Zotero 11.0, 10.0.10 and 7.0.32 (`dev/test_reading.py` and the earlier tests), and by hand with the real Ethereal
+  Style 6.1.14 on Zotero 10 and 11: the coloured bar shows it; Ethereal Style does write its older numbers back while the paper is open in
+  Zotero, and what went missing comes back afterwards, not twice.
+
 ## 0.20.0 · 2026-12-24 · Read on from the page you were on
 
 You have a PDF open at page 7 in Zotero and click "Open in ReadIN": ReadIN used to start at page 1.

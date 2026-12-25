@@ -53,6 +53,11 @@ ReadINYidu = {
       ko: "“{paper}” 옆에 저장했습니다: {kind}",
       en: "Saved next to “{paper}”: {kind}",
     },
+    // v0.21.0: our column with the time read in ReadIN (reading.js)
+    readingTime: { zh: "ReadIN 时长", tw: "ReadIN 時長", ja: "ReadIN 読書時間", ko: "ReadIN 읽은 시간", en: "ReadIN Time" },
+    hours: { zh: "{n} 小时", tw: "{n} 小時", ja: "{n}時間", ko: "{n}시간", en: "{n} h" },
+    minutes: { zh: "{n} 分钟", tw: "{n} 分鐘", ja: "{n}分", ko: "{n}분", en: "{n} min" },
+    underMinute: { zh: "不到 1 分钟", tw: "不到 1 分鐘", ja: "1分未満", ko: "1분 미만", en: "< 1 min" },
     translatedPdf: { zh: "译文 PDF", tw: "譯文 PDF", ja: "訳文 PDF", ko: "번역 PDF", en: "translated PDF" },
   },
 
@@ -77,6 +82,7 @@ ReadINYidu = {
     this.bridge.start();
     this.ui.start();
     this.updater.start();
+    this.reading.start().catch((e) => Zotero.logError(e)); // v0.21.0
     // Test profiles only (dev/zotero_kit.py sets testHooks; nobody else does): let the tests reach this object
     if (this.pref("testHooks", false) === true) Zotero.__readinYidu = this;
     Zotero.debug(`ReadIN 译读 ${this.version} started`);
@@ -86,6 +92,7 @@ ReadINYidu = {
     if (Zotero.__readinYidu === this) delete Zotero.__readinYidu;
     this.stopWaiting();
     this.updater.stop();
+    this.reading.stop();
     this.ui.stop();
     this.saved.stop();
     this.bridge.stop();

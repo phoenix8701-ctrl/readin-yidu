@@ -47,6 +47,8 @@
 
 **笔记里写译文（插件 0.19 起）：** 在 ReadIN 的设置 →「Zotero 与文献」打开「高亮和想法也写成 Zotero 笔记」，论文下面会有一条「ReadIN 笔记」。它里面写原文、译文，还是两样都要，可以自己选；点一下照样跳到 PDF 上那一处。
 
+**阅读时长也进 Zotero（插件 0.21 起）：** 在 ReadIN 的设置 →「Zotero 与文献」打开「阅读时长也记进 Zotero」，在 ReadIN 里读了多久会自动记过来：Zotero 里多一列「ReadIN 时长」（在列名上点右键勾上），能按时长排；Zotero 10 起，自带的「最后阅读时间」也跟着更新；装了 Ethereal Style 的，会按页加进它的阅读时间。默认不开。时长只存在你自己的 Zotero 里，不写进「其他」栏。
+
 **改论文名（插件 0.8 起）：** Zotero 认出来的论文名不准时，在 ReadIN 书架「文献」看法里鼠标停在那一行、点标题旁的「✎」改，Zotero 里那一条跟着改（「书目」窗口里改作者、年份也一样，只写改了的那几项）。
 
 读的时候 Zotero 要开着。
@@ -145,6 +147,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 - `python3 dev/test_bridge.py`：在一个隔开的测试用文献库里跑全部测试（不碰你平时用的那个）。
 - `python3 dev/test_toolbar_button.py`：阅读器顶栏的「ReadIN」按钮（插件启动前已经开着的 PDF、Zotero 重开时恢复的标签页，前面有个启动慢的插件 `dev/slow-plugin`；约 25 秒）。`dev/test_update.py`：插件自己更新。
 - `python3 dev/test_page.py`：从 Zotero 里看的那一页接着读、标签右键菜单（约 20 秒）。
+- `python3 dev/test_reading.py`：阅读时长记进 Zotero（最后阅读时间、「ReadIN 时长」一列、Ethereal Style；Ethereal Style 用一个照它写法做的替身，约 20 秒）。
 - `python3 dev/test_windows.py`：Zotero 11 的多个主窗口和文献库标签页（要 Zotero 11 以上，约 1 分钟）。
 - `NEW_ZOTERO=…/Zotero.app python3 dev/test_upgrade.py`：装着插件的人升级 Zotero 以后，插件还开不开着。Zotero 出新的大版本时先跑它。
 - `python3 build.py`：打包成 `dist/readin-yidu-x.y.z.xpi` 和 `dist/update.json`。
