@@ -9,7 +9,9 @@
 - The collection was deleted, or is in Zotero's trash, since ReadIN read the list: 404, nothing is written.
 - Without `into` everything is as before. The answer now always says which collection the paper went to (`collectionName`).
 - Local API 17. No new permissions, nothing sent anywhere else.
-- Tested on Zotero 10.0.11 (Mac) with `dev/test_bridge.py` and `dev/test_reading.py`. Zotero 7 to 9, 11 and Windows weren't run.
+- Tested on a Mac with Zotero 7.0.3, 7.0.32, 10.0.11 and 11.0 (`dev/test_bridge.py`), and `dev/test_reading.py` on the last three.
+  Zotero 8, 9 and Windows weren't run.
+- Known, not from this version: on Zotero 7.0.3 the "ReadIN Time" column of 0.21.0 doesn't show up (7.0.32 is fine).
 
 ## 0.21.0 · 2026-12-25 · Reading time from ReadIN, in Zotero too
 
