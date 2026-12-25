@@ -5,7 +5,7 @@
 What you read in ReadIN never counted in Zotero: Ethereal Style and the like only time Zotero's own reader. Someone who reads in ReadIN
 asked for it back ("it feels like getting somewhere").
 
-- ReadIN can now hand over how long you read each paper (its switch "Reading time in Zotero too", off unless you turn it on; ReadIN v1.158
+- ReadIN can now hand over how long you read each paper (its switch "Reading time in Zotero too", off unless you turn it on; ReadIN v1.165
   and later). It goes to three places; one that can't be written is skipped:
   - Zotero's own "Last Read" date (Zotero 10 and later), so the paper is in "Recently Read" too. Only ever moved later.
   - A column of ours, "ReadIN Time". Right-click the column titles in Zotero to show it. It sorts by time. It's there once ReadIN has sent
