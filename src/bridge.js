@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 16, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 17, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -31,6 +31,7 @@ ReadINYidu.bridge = {
   // of the paper's own words) or { under } (the translation on a line of its own below them)
   // 15 (v0.20.0): /readin/item says { page } when "Open in ReadIN" was just clicked on a PDF open in Zotero: the page it is open at
   // 16 (v0.21.0): /readin/reading takes how long papers were read in ReadIN (reading.js); ping says { reading, style } (Ethereal Style is there)
+  // 17 (v0.22.0): /readin/add takes { into }: the key of the collection chosen in ReadIN
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -348,7 +349,7 @@ ReadINYidu.bridge = {
   // { selected: true } puts a new item in the collection selected in Zotero, like Zotero's own browser connector.
   // A paper that is already there is never moved or changed; it only gets the PDF when it has none. The answer says which PDF is the
   // paper's ({ pdf }) and whether it is the very file that was sent ({ same }).
-  async addPaper({ doi, csl, near, selected, file } = {}) {
+  async addPaper({ doi, csl, near, into, selected, file } = {}) {
     const Y = ReadINYidu;
     const raw = String(doi || "").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
     const clean = /^10\.\d{4,9}\/\S+$/.test(raw) ? raw : "";
@@ -356,9 +357,11 @@ ReadINYidu.bridge = {
     if (!clean && !bytes) throw this.bad("bad doi");
     const meta = csl && typeof csl === "object" ? csl : {};
     const libraryID = Y.libraryID();
+    const chosen = into ? this.collectionToAddTo(libraryID, into) : null; // gone since ReadIN read the list: say so, write nothing
     const found = (clean && await this.findByDoi(libraryID, clean)) || (bytes && await this.findByTitle(libraryID, meta, clean)) || null;
     if (found) {
       const answer = { ok: true, exists: true, key: found.key, title: found.getDisplayTitle() };
+      if (chosen) Object.assign(answer, await this.alsoPutIn(found, chosen));
       if (!bytes) return answer;
       const own = Y.pdfsOf(found).filter((a) => !Y.isTranslation(a));
       if (!own.length) {
@@ -376,7 +379,9 @@ ReadINYidu.bridge = {
     Zotero.Utilities.Item.itemFromCSLJSON(item, clean ? { ...data, DOI: clean } : data);
     let collections = [];
     let collectionName = "";
-    if (near) {
+    if (chosen) {
+      collections = [chosen.id];
+    } else if (near) {
       try {
         const paper = Y.item(String(near));
         const top = paper.isAttachment() && paper.parentItem ? paper.parentItem : paper;
@@ -385,13 +390,14 @@ ReadINYidu.bridge = {
         collections = [];
       }
     } else if (selected) {
-      const chosen = this.selectedCollection(libraryID);
-      if (chosen) {
-        collections = [chosen.id];
-        collectionName = chosen.name;
-      }
+      const open = this.selectedCollection(libraryID);
+      if (open) collections = [open.id];
     }
-    if (collections.length) item.setCollections(collections);
+    if (collections.length) {
+      item.setCollections(collections);
+      // v0.22.0: always say where it went (it used to be only for { selected }); in several collections, the first one
+      collectionName = Zotero.Collections.get(collections[0])?.name || "";
+    }
     await item.saveTx();
     const answer = { ok: true, exists: false, key: item.key, title: item.getDisplayTitle(), collection: collections.length > 0, collectionName };
     if (!bytes) {
@@ -405,6 +411,24 @@ ReadINYidu.bridge = {
       await item.eraseTx(); // no half-saved paper: ReadIN tries again later and would find an item without its PDF
       throw e;
     }
+  },
+
+  // v0.22.0: the collection chosen in ReadIN
+  collectionToAddTo(libraryID, key) {
+    const found = Zotero.Collections.getByLibraryAndKey(libraryID, String(key));
+    if (found && !found.deleted) return found;
+    const e = new Error("no such collection");
+    e.status = 404;
+    throw e;
+  },
+
+  // A paper Zotero already has is put in the chosen collection as well. It stays in the ones it was in; nothing else about it changes
+  async alsoPutIn(item, collection) {
+    const put = !collection.hasItem(item.id);
+    if (put) {
+      await Zotero.DB.executeTransaction(() => collection.addItem(item.id));
+    }
+    return { put, collection: true, collectionName: collection.name };
   },
 
   // Two ReadIN tabs adding the same paper at once would both find nothing and add it twice: one after the other

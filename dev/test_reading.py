@@ -73,7 +73,7 @@ def main():
         style = lambda key, name="readingTime": run(f"return S.get(item('{key}'), '{name}') ?? null;")
 
         print("nothing sent yet")
-        check("ping: reading time is taken, no Ethereal Style", z.ping.get("reading") is True and z.ping.get("style") is False and z.ping["api"] == 16, z.ping)
+        check("ping: reading time is taken, no Ethereal Style", z.ping.get("reading") is True and z.ping.get("style") is False and z.ping["api"] == 17, z.ping)
         check("no column of ours yet", column() == [], column())
 
         print("our column and Zotero's own Last Read")

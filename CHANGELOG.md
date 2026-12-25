@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.22.0 · 2026-12-26 · Choose the collection when you add a paper from ReadIN
+
+"Add to Zotero" in ReadIN always followed the paper being read. Someone writing a review asked to say where each new paper goes.
+
+- `/readin/add` takes `into`: the key of the collection chosen in ReadIN. A new paper goes there and nowhere else. A paper Zotero already
+  has is put there as well: it stays in the collections it was in, isn't added twice, and nothing else about it changes.
+- The collection was deleted, or is in Zotero's trash, since ReadIN read the list: 404, nothing is written.
+- Without `into` everything is as before. The answer now always says which collection the paper went to (`collectionName`).
+- Local API 17. No new permissions, nothing sent anywhere else.
+- Tested on Zotero 10.0.11 (Mac) with `dev/test_bridge.py` and `dev/test_reading.py`. Zotero 7 to 9, 11 and Windows weren't run.
+
 ## 0.21.0 · 2026-12-25 · Reading time from ReadIN, in Zotero too
 
 What you read in ReadIN never counted in Zotero: Ethereal Style and the like only time Zotero's own reader. Someone who reads in ReadIN

@@ -44,7 +44,7 @@ def main():
 
         print("who may connect")
         status, body = z.call("GET", "/readin/ping")
-        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 16 and body.get("update") is True, body)
+        check("ReadIN page gets an answer", status == 200 and body["plugin"] == "readin-yidu" and body["api"] == 17 and body.get("update") is True, body)
         check("answer allows that page (CORS)", z.last_headers.get("Access-Control-Allow-Origin") == "https://beta.anqapdf.app", z.last_headers)
         for origin in ["https://cn-beta.anqapdf.app", "https://readin.cc"]:
             status, _ = z.call("GET", "/readin/ping", origin=origin)
@@ -411,7 +411,7 @@ def main():
 
         print("notes with live citations (v0.5.0)")
         status, body = z.call("GET", "/readin/ping")
-        check("api 16 (v0.21.0 reading time; v0.20.0 the page open in Zotero; v0.19.0 translations in the ReadIN note; v0.15.0 papers with their PDF, two-page highlights; v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 16 and body.get("reading") is True, body)
+        check("api 17 (v0.22.0 the collection chosen in ReadIN; v0.21.0 reading time; v0.20.0 the page open in Zotero; v0.19.0 translations in the ReadIN note; v0.15.0 papers with their PDF, two-page highlights; v0.13.0 EPUB books; v0.12.0 ink from ReadIN's pen; v0.10.0 journal tags; v0.9.0 add papers)", body.get("api") == 17 and body.get("reading") is True, body)
         # a ReadIN highlight with the page number printed on the paper
         status, body = z.call("POST", "/readin/annotations/save", {
             "attachmentKey": notes["pdf"],
@@ -919,6 +919,39 @@ def main():
         check("no title refused", status == 400, (status, body))
         status, _ = z.call("POST", "/readin/add", {"doi": "10.5555/evil-1", "csl": {"title": "Spam"}}, origin="https://evil.example.org")
         check("other website can't add", status == 403, status)
+
+        print("adding a paper into the collection chosen in ReadIN (v0.22.0)")
+        cols = {c["name"]: c for c in z.call("GET", "/readin/collections")[1]["collections"]}
+        kid = z.eval(f"""const c = new Zotero.Collection({{ name: "里层 · a < b", libraryID: Zotero.Libraries.userLibraryID }}); c.parentKey = "{plain["collection"]}"; await c.saveTx(); return c.key;""")
+        other = next(c["key"] for c in cols.values() if c["key"] != plain["collection"])
+        where = lambda key: sorted(z.eval(f"""const item = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{key}"); return item.getCollections().map((id) => Zotero.Collections.get(id).key);"""))
+        size = lambda: z.eval("const s = new Zotero.Search(); s.libraryID = Zotero.Libraries.userLibraryID; s.addCondition('itemType', 'isNot', 'annotation'); return (await s.search()).length;")
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/into.1", "csl": {"title": "Put Where I Said"}, "near": plain["item"], "into": kid})
+        chosen_key = body.get("key", "")
+        check("a new paper goes into the chosen one (a collection inside another), not next to the paper being read", status == 200 and body.get("exists") is False
+              and body.get("collection") is True and body.get("collectionName") == "里层 · a < b" and where(chosen_key) == [kid], (status, body, chosen_key and where(chosen_key), kid))
+        before = size()
+        stamp = lambda key: z.eval(f"""const i = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{key}"); return [i.dateModified, i.getField("title"), i.getAttachments().length];""")
+        was = stamp(chosen_key)
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/INTO.1", "csl": {"title": "Another Title"}, "into": other})
+        check("already in Zotero: put in the chosen one too, still in the old one, not added twice, the item itself unchanged", status == 200 and body.get("exists") is True and body.get("put") is True
+              and body.get("collectionName") and where(chosen_key) == sorted([kid, other]) and size() == before and stamp(chosen_key) == was, (status, body, where(chosen_key), was, stamp(chosen_key)))
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/into.1", "csl": {"title": "x"}, "into": other})
+        check("already in that one: nothing to do, and it says so", status == 200 and body.get("exists") is True and body.get("put") is False and where(chosen_key) == sorted([kid, other]), (status, body))
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/into.1", "csl": {"title": "x"}, "near": plain["item"]})
+        check("already in Zotero and nothing chosen: left where it is, as before", status == 200 and body.get("exists") is True and "put" not in body and where(chosen_key) == sorted([kid, other]), (status, body))
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/into.2", "csl": {"title": "Next To It"}, "near": plain["item"]})
+        check("nothing chosen: next to the paper being read as before, and now it says which collection", status == 200 and where(body["key"]) == [plain["collection"]]
+              and cols.get(body.get("collectionName"), {}).get("key") == plain["collection"], (status, body))
+        before = size()
+        for bad in ("ZZZZ2345", "' OR 1=1", 7):
+            status, body = z.call("POST", "/readin/add", {"doi": "10.5555/into.3", "csl": {"title": "Nowhere"}, "into": bad})
+            check(f"a collection that isn't there ({bad!r}): refused, nothing written", status == 404 and "collection" in body.get("error", "") and size() == before, (status, body))
+        z.eval(f"""const c = Zotero.Collections.getByLibraryAndKey(Zotero.Libraries.userLibraryID, "{kid}"); c.deleted = true; await c.saveTx(); return true;""")
+        status, body = z.call("POST", "/readin/add", {"doi": "10.5555/into.4", "csl": {"title": "In the Bin"}, "into": kid})
+        check("a collection in Zotero's trash: refused, nothing written", status == 404 and size() == before, (status, body))
+        listed = [c["key"] for c in z.call("GET", "/readin/collections")[1]["collections"]]
+        check("and ReadIN isn't offered it", kid not in listed, listed)
 
         print("adding a paper with the PDF ReadIN already has (v0.15.0)")
         pdf_bytes = (TEST_PDFS / "长文档测试-20页.pdf").read_bytes()
