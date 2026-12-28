@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 17, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 18, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -32,6 +32,8 @@ ReadINYidu.bridge = {
   // 15 (v0.20.0): /readin/item says { page } when "Open in ReadIN" was just clicked on a PDF open in Zotero: the page it is open at
   // 16 (v0.21.0): /readin/reading takes how long papers were read in ReadIN (reading.js); ping says { reading, style } (Ethereal Style is there)
   // 17 (v0.22.0): /readin/add takes { into }: the key of the collection chosen in ReadIN
+  // 18 (v0.23.0): /readin/parent makes the item a loose PDF is missing, /readin/parent/undo takes it back; ping says { trMark } (the sign
+  // the "Translate for Zotero" plugin puts around its translations), and a note with a translation in it doesn't repeat that one
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -46,6 +48,7 @@ ReadINYidu.bridge = {
       menu: Y.ui.hasMenu(), update: true, browser: Y.pref("browser", ""), home: true,
       mark: Y.mark(),
       reading: true, style: Boolean(Y.reading.styleStorage()),
+      trMark: this.translatorMark(),
     }));
     // ReadIN says hello when it connects, so "Open in ReadIN" opens the same ReadIN (international or mainland).
     // v0.4.0: and in the same browser. ReadIN sends { browser, ready }: ready is true only when ReadIN is set up in that browser
@@ -83,6 +86,9 @@ ReadINYidu.bridge = {
     post("/readin/annotations/delete", (body) => this.deleteAnnotations(body));
     post("/readin/notes/save", (body) => this.saveNote(body));
     post("/readin/notes/remove", (body) => this.removeNote(body));
+    // v0.23.0: a PDF with no item above it can't have notes; the person asked ReadIN to make that item (or to take it back)
+    post("/readin/parent", (body) => this.oneAtATime(() => this.makeParent(body)));
+    post("/readin/parent/undo", (body) => this.oneAtATime(() => this.undoParent(body)));
     // v0.2.0: ReadIN's translated PDF goes back under the same paper
     get("/readin/translations", (q) => this.translations(q.get("key")));
     post("/readin/attach", (body) => this.attach(body));
@@ -429,6 +435,54 @@ ReadINYidu.bridge = {
       await Zotero.DB.executeTransaction(() => collection.addItem(item.id));
     }
     return { put, collection: true, collectionName: collection.name };
+  },
+
+  // v0.23.0: Zotero keeps notes under a paper's item, never under a PDF. A PDF dragged into Zotero that it couldn't recognize has no item,
+  // so ReadIN had nowhere to put its notes. This is what Zotero's own "Create Parent Item" does (zoteroPane.js, createEmptyParent), with
+  // the title and authors ReadIN knows: { pdf, csl }. Only when the person said yes in ReadIN. The PDF keeps its key, title, file name,
+  // tags and highlights; its collections move up to the item, because Zotero files items, not the PDFs under them.
+  // Already under an item (made in Zotero in the meantime): that item is the answer, with { existed: true }, and nothing is written.
+  async makeParent({ pdf, csl } = {}) {
+    const Y = ReadINYidu;
+    const att = Y.item(pdf);
+    if (!Y.isPDF(att)) throw this.bad("not a PDF attachment");
+    if (att.parentItem) return { ok: true, existed: true, item: this.describe(att.parentItem) };
+    const meta = csl && typeof csl === "object" ? csl : {};
+    const name = Y.fileName(att);
+    const title = String(meta.title || "").trim() || String(att.getField("title") || "").trim() || name;
+    const parent = new Zotero.Item();
+    parent.libraryID = att.libraryID;
+    // Nothing but a title: "Document", as Zotero does. The title then is mostly the file's name, so its ending goes
+    const known = Boolean(meta.author?.length || meta.DOI || meta["container-title"] || meta.publisher);
+    const data = { ...meta, type: known ? meta.type || "article-journal" : "document", title: known ? title : title.replace(/\.pdf$/i, "") };
+    Zotero.Utilities.Item.itemFromCSLJSON(parent, data);
+    const collections = att.getCollections();
+    if (collections.length) parent.setCollections(collections);
+    await Zotero.DB.executeTransaction(async () => {
+      att.parentID = await parent.save();
+      await att.save();
+    });
+    return { ok: true, existed: false, item: this.describe(parent) };
+  },
+
+  // The PDF goes back to where it was, the item and the notes ReadIN wrote under it go to Zotero's trash. Only while nothing else has been
+  // put under the item: { undone: false } then, and nothing changes. notes: the keys of the notes ReadIN wrote there.
+  async undoParent({ pdf, item, notes } = {}) {
+    const Y = ReadINYidu;
+    const att = Y.item(pdf);
+    const parent = att.parentItem;
+    if (!Y.isPDF(att) || !parent || parent.key !== String(item || "")) return { undone: false };
+    const ours = new Set(Array.isArray(notes) ? notes.map(String) : []);
+    const live = (ids) => ids.map((id) => Zotero.Items.get(id)).filter((i) => i && !i.deleted);
+    if (live(parent.getAttachments()).some((a) => a.id !== att.id) || live(parent.getNotes()).some((n) => !ours.has(n.key))) return { undone: false };
+    const collections = parent.getCollections();
+    await Zotero.DB.executeTransaction(async () => {
+      att.parentItemID = null;
+      att.setCollections(collections);
+      await att.save();
+    });
+    await Zotero.Items.trashTx([parent.id]);
+    return { undone: true };
   },
 
   // Two ReadIN tabs adding the same paper at once would both find nothing and add it twice: one after the other
@@ -862,12 +916,14 @@ ReadINYidu.bridge = {
             json.attachmentItemID = att.id;
             json.id = a.key;
             if (quote) json.text = quote;
+            if (quote || under) json.comment = this.ownWords(json.comment);
             const said = under && plainTemplate ? json.comment : "";
             if (said) json.comment = "";
             const written = U.serializeAnnotations([json], true).html;
             html += (under ? this.addUnder(written, grey(under), said ? text(said) : "", plainTemplate) : written) + "\n";
           } else {
-            const comment = it.comment ? text(it.comment) : "";
+            const own = quote || under ? this.ownWords(it.comment) : it.comment;
+            const comment = own ? text(own) : "";
             const line = `<p>${text(`“${quote || String(it.text).trim()}”`)}${it.label ? text(it.label) : ""} ${cite(it.page)}`;
             html += under ? `${line}<br>${grey(under)}${comment ? `<br>${comment}` : ""}</p>\n` : `${line}${comment ? ` ${comment}` : ""}</p>\n`;
           }
@@ -880,6 +936,26 @@ ReadINYidu.bridge = {
       }
     }
     return `<div data-citation-items="${encodeURIComponent(JSON.stringify([{ uris, itemData }]))}" data-schema-version="9">${html}</div>`;
+  },
+
+  // v0.23.0: the "Translate for Zotero" plugin writes its translation into a highlight's comment, on a line of its own between two signs
+  // (🔤 unless changed in its settings; "" there means no sign, so it can't be told apart). A note that already has a translation of that
+  // highlight would say it twice. The plugin may be on another computer only: without its setting, its usual sign counts.
+  translatorMark() {
+    const mark = Zotero.Prefs.get("ZoteroPDFTranslate.splitChar");
+    return typeof mark === "string" ? mark.trim() : "🔤";
+  },
+
+  // A comment without that plugin's translation: what the person wrote themselves. The plugin always gives it a line of its own; its usual
+  // sign counts anywhere (someone may have typed right behind it), one the person chose, maybe a plain "-", only there.
+  ownWords(comment) {
+    const said = String(comment || "");
+    const mark = this.translatorMark();
+    if (!mark || !said.includes(mark)) return said;
+    const sign = mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pair = `${sign}[\\s\\S]*?${sign}`;
+    const parts = said.split(new RegExp(mark === "🔤" ? pair : `(?:^|\\n)[ \\t]*${pair}[ \\t]*(?=\\n|$)`));
+    return parts.length > 1 ? parts.map((part) => part.trim()).filter(Boolean).join("\n") : said;
   },
 
   // Zotero's own template for a highlight: quote, citation and comment in one paragraph.

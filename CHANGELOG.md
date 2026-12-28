@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.23.0 · 2026-12-28 · An item for a loose PDF, and no translation written twice
+
+Someone who highlights a lot asked for all of it in one Zotero note, original and translation together. ReadIN could already do that, but not for
+a PDF that stands alone in Zotero: a note can't go under a PDF. And with Translate for Zotero the same translation came out twice.
+
+- `POST /readin/parent`: ReadIN asks first, then this makes an item for a PDF that has none, as Zotero's own "Create Parent Item" does. The title
+  and authors are what ReadIN knows about the paper, or else the file name. The PDF goes under it and hands it its collections. The PDF's key,
+  title, file name, tags and highlights stay as they are. If it has an item by now, that one is returned and nothing is written.
+- `POST /readin/parent/undo` puts the PDF back where it was and moves the item, with the notes ReadIN wrote, to Zotero's trash. If anything else
+  is under the item by then, nothing happens and the answer says so.
+- "ReadIN notes" with a translation in it (0.19.0): a translation that Translate for Zotero wrote into the highlight's comment (between two 🔤,
+  or the sign chosen in its settings) is no longer repeated below. Your own words in the comment stay. The highlight itself isn't touched,
+  and a note with only the paper's words is the same as before, letter for letter.
+- Local API 18; `/readin/ping` says `trMark`, the sign Translate for Zotero uses. No new permissions, nothing sent anywhere else.
+- Tested on a Mac with Zotero TESTED (`dev/test_parent.py`, `dev/test_bridge.py`). Translate for Zotero itself wasn't installed: its comments
+  were written by hand, after its source.
+
 ## 0.22.0 · 2026-12-26 · Choose the collection when you add a paper from ReadIN
 
 "Add to Zotero" in ReadIN always followed the paper being read. Someone writing a review asked to say where each new paper goes.
