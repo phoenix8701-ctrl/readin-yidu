@@ -14,7 +14,8 @@ a PDF that stands alone in Zotero: a note can't go under a PDF. And with Transla
   or the sign chosen in its settings) is no longer repeated below. Your own words in the comment stay. The highlight itself isn't touched,
   and a note with only the paper's words is the same as before, letter for letter.
 - Local API 18; `/readin/ping` says `trMark`, the sign Translate for Zotero uses. No new permissions, nothing sent anywhere else.
-- Tested on a Mac with Zotero TESTED (`dev/test_parent.py`, `dev/test_bridge.py`). Translate for Zotero itself wasn't installed: its comments
+- Tested on a Mac with Zotero 7.0.3, 7.0.32 and 10.0.11 (`dev/test_parent.py`, `dev/test_bridge.py`), and `dev/test_reading.py` on the last two
+  (on 7.0.3 the "ReadIN Time" column still doesn't show up, as before). Zotero 11 wasn't run. Translate for Zotero itself wasn't installed: its comments
   were written by hand, after its source.
 
 ## 0.22.0 · 2026-12-26 · Choose the collection when you add a paper from ReadIN
