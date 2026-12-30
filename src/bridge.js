@@ -10,7 +10,7 @@
 // - Zotero's server can only send text, so PDF bytes travel as base64url.
 
 ReadINYidu.bridge = {
-  API: 18, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
+  API: 19, // 2 (v0.2.0): translated PDFs saved back as attachments; 3 (v0.3.0): ReadIN can ask for an update (/readin/update);
   // 4 (v0.4.0): /readin/hello remembers the browser ReadIN is set up in, and "Open in ReadIN" opens that browser;
   // 5 (v0.5.0): notes with live Zotero citations (/readin/notes/save takes { doc }), a note the user edited is left alone
   // (sig), /readin/notes/remove, and a highlight saved again without a page label keeps the one it has;
@@ -34,6 +34,7 @@ ReadINYidu.bridge = {
   // 17 (v0.22.0): /readin/add takes { into }: the key of the collection chosen in ReadIN
   // 18 (v0.23.0): /readin/parent makes the item a loose PDF is missing, /readin/parent/undo takes it back; ping says { trMark } (the sign
   // the "Translate for Zotero" plugin puts around its translations), and a note with a translation in it doesn't repeat that one
+  // 19 (v0.24.0): /readin/files says which PDFs aren't on this computer and why, /readin/files/fetch has Zotero download one (files.js)
   TAG: "ReadIN 译文",
   paths: [],
 
@@ -81,6 +82,9 @@ ReadINYidu.bridge = {
     });
     post("/readin/item/update", (body) => this.updateItem(body));
     get("/readin/file", (q) => this.file(q.get("key")));
+    // v0.24.0: which of these PDFs aren't on this computer, and having Zotero download one of them
+    post("/readin/files", (body) => Y.files.missing(body));
+    post("/readin/files/fetch", (body) => Y.files.fetch(body));
     get("/readin/annotations", (q) => this.annotations(q.get("key")));
     post("/readin/annotations/save", (body) => this.saveAnnotation(body));
     post("/readin/annotations/delete", (body) => this.deleteAnnotations(body));

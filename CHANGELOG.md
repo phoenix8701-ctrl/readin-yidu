@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.24.0 · 2026-12-30 · Which PDFs aren't on this computer, and downloading one
+
+With Zotero set to download files as needed, a paper can be in the library while its PDF is still in the cloud. ReadIN only found out when the
+paper was opened, and then sent people to Zotero to double-click it. Someone with a collection of such papers asked to see them all at once.
+
+- `POST /readin/files` takes the keys of the PDFs ReadIN lists and answers only the ones that aren't on this computer, each with why: `cloud`
+  (Zotero can download it), `linked` (a file kept elsewhere on the disk, which Zotero never uploads), `nosync` (file syncing is off, or no
+  account) or `gone` (never uploaded from here). The list of papers itself is unchanged, and as fast as before.
+- `POST /readin/files/fetch` has Zotero download one of them: the same call as a double-click in Zotero, with its own account and settings.
+  Asked twice at once, it downloads once. When it can't, the answer says why (also `offline`, `account`, `webdav`, `notthere`, `failed`).
+- Local API 19. No new permissions. The plugin itself sends nothing anywhere; the download is Zotero's own.
+- Tested on a Mac with Zotero 10.0.11: `dev/test_files.py` (new; the cloud is a stand-in), `dev/test_bridge.py`, `dev/test_reading.py`.
+  A real download from a real Zotero account hasn't been tried, and Zotero 7, 8, 9, 11 and Windows weren't run.
+
 ## 0.23.0 · 2026-12-28 · An item for a loose PDF, and no translation written twice
 
 Someone who highlights a lot asked for all of it in one Zotero note, original and translation together. ReadIN could already do that, but not for
