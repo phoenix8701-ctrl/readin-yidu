@@ -110,6 +110,16 @@ with TestZotero(port=PORT + 431) as z:
     check("asked again: already here", fetch(notes)[1] == {"ok": True, "already": True})
     status, missing, body = ask(list(pdfs.values()))
     check("only the other one is still missing", missing == {green: "cloud"}, body)
+    check("no sizes unless asked for", "sizes" not in body, body)
+    sized = z.call("POST", "/readin/files", {"keys": list(pdfs.values()), "sizes": True})[1]
+    real = z.eval(f"""
+      const out = {{}};
+      for (const key of {json.dumps([k for k in pdfs.values() if k != green])}) {{
+        const att = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, key);
+        out[key] = (await IOUtils.stat(await att.getFilePathAsync())).size;
+      }}
+      return out;""")
+    check("asked for sizes: bytes of the ones that are here, none for the missing one", sized["sizes"] == real and sized["missing"] == [{"key": green, "why": "cloud"}], sized)
 
     # A file kept somewhere else on the disk (ZotMoov, Zotfile): Zotero never uploads it
     linked = z.eval(f"""
@@ -135,6 +145,9 @@ with TestZotero(port=PORT + 431) as z:
     began = time.time()
     status, _, body = ask([notes, green, long_doc] * 700)
     check(f"2,100 papers: {time.time() - began:.1f} s", status == 200 and time.time() - began < 5, body.get("checked"))
+    began = time.time()
+    status, body = z.call("POST", "/readin/files", {"keys": [notes, green, long_doc] * 100, "sizes": True})
+    check(f"300 papers with sizes: {time.time() - began:.1f} s", status == 200 and time.time() - began < 5, body.get("checked"))
 
 print(f"\n{'all passed' if not failures else str(len(failures)) + ' failed'} in {time.time() - started:.0f} s")
 sys.exit(1 if failures else 0)

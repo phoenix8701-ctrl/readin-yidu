@@ -1,4 +1,4 @@
-/* global Zotero, ReadINYidu */
+/* global Zotero, ReadINYidu, IOUtils */
 // v0.24.0 (ReadIN requirement 1546): which papers have no file on this computer, why, and having Zotero download one.
 //
 // Zotero can keep files "as needed": the item is here, the PDF is still in the cloud until someone double-clicks it. ReadIN only
@@ -24,25 +24,29 @@ ReadINYidu.files = {
     return local.getEnabledForLibrary(att.libraryID) ? "cloud" : "nosync";
   },
 
-  // { keys }: the PDFs (EPUBs, snapshots) ReadIN lists. Answers only the ones that aren't here: { missing: [{ key, why }], checked }
-  async missing({ keys } = {}) {
+  // { keys }: the PDFs (EPUBs, snapshots) ReadIN lists. Answers only the ones that aren't here: { missing: [{ key, why }], checked }.
+  // sizes: true (ReadIN requirement 1547, before a whole collection goes to the cloud) adds how many bytes the others take: { sizes: { key: bytes } }
+  async missing({ keys, sizes = false } = {}) {
     const Y = ReadINYidu;
     if (!Array.isArray(keys) || !keys.length) throw Y.bridge.bad("no keys");
     const missing = [];
+    const bytes = {};
     let checked = 0;
     for (let i = 0; i < keys.length; i += this.AT_ONCE) {
       await Promise.all(keys.slice(i, i + this.AT_ONCE).map(async (key) => {
         try {
           const att = Y.item(String(key));
           if (!this.readable(att)) return;
-          if (!(await att.getFilePathAsync())) missing.push({ key: att.key, why: this.why(att) });
+          const path = await att.getFilePathAsync();
+          if (!path) missing.push({ key: att.key, why: this.why(att) });
+          else if (sizes) bytes[att.key] = (await IOUtils.stat(path)).size;
           checked++;
         } catch (e) {
           if (!/^not found/.test(e.message)) Zotero.logError(e); // deleted since ReadIN read the list
         }
       }));
     }
-    return { missing, checked };
+    return { missing, checked, ...(sizes ? { sizes: bytes } : {}) };
   },
 
   // { key }: have Zotero download this one. { ok: true } once the file is here; otherwise { ok: false, why }: the four above, or

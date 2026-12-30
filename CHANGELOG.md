@@ -8,6 +8,7 @@ paper was opened, and then sent people to Zotero to double-click it. Someone wit
 - `POST /readin/files` takes the keys of the PDFs ReadIN lists and answers only the ones that aren't on this computer, each with why: `cloud`
   (Zotero can download it), `linked` (a file kept elsewhere on the disk, which Zotero never uploads), `nosync` (file syncing is off, or no
   account) or `gone` (never uploaded from here). The list of papers itself is unchanged, and as fast as before.
+  With `sizes: true` it also says how many bytes the ones that are here take, so ReadIN can tell how much a whole collection is before copying it.
 - `POST /readin/files/fetch` has Zotero download one of them: the same call as a double-click in Zotero, with its own account and settings.
   Asked twice at once, it downloads once. When it can't, the answer says why (also `offline`, `account`, `webdav`, `notthere`, `failed`).
 - Local API 19. No new permissions. The plugin itself sends nothing anywhere; the download is Zotero's own.
