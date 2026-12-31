@@ -1,5 +1,16 @@
 # 更新记录
 
+## Tests only · 2026-12-31 · Tests run a copy of Zotero
+
+Nothing in the plugin changed. The everyday Zotero had an update waiting for its next start; a test started the same app, picked the update up,
+and Zotero's updater stood ready to replace the app while it was open. It was stopped in time.
+
+- `dev/zotero_kit.py` now runs a copy (`~/Library/Caches/readin-test-zotero/`, one per version, made in about a second). Its updates are kept
+  apart, and it tells macOS that it opens nothing, so `zotero://` links and `.ris` files still go to the everyday Zotero.
+  A Zotero given by path (`YIDU_ZOTERO_APP`, outside `/Applications`) is used as it is.
+- A test Zotero that doesn't answer in time is closed again, and the end of its log is shown. It used to stay behind and block the next test.
+- `dev/test_kit.py` checks both.
+
 ## 0.24.0 · 2026-12-30 · Which PDFs aren't on this computer, and downloading one
 
 With Zotero set to download files as needed, a paper can be in the library while its PDF is still in the cloud. ReadIN only found out when the

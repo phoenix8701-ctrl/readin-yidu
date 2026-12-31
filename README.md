@@ -151,6 +151,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 - `src/bridge.js`：本机入口（列分类和论文、拿 PDF、读写高亮、写笔记）。
 - `src/ui.js`：右键菜单和阅读器按钮。
 - `python3 dev/test_bridge.py`：在一个隔开的测试用文献库里跑全部测试（不碰你平时用的那个）。
+- 所有测试开的都是**复制出来的 Zotero**（`~/Library/Caches/readin-test-zotero/`，每个版本一份，Zotero 升级后自己换），不是「应用程序」里那个：不会碰到它等着装的更新，也不会让 `zotero://` 链接开错。`python3 dev/test_kit.py` 查这一条（约 40 秒）。
 - `python3 dev/test_toolbar_button.py`：阅读器顶栏的「ReadIN」按钮（插件启动前已经开着的 PDF、Zotero 重开时恢复的标签页，前面有个启动慢的插件 `dev/slow-plugin`；约 25 秒）。`dev/test_update.py`：插件自己更新。
 - `python3 dev/test_page.py`：从 Zotero 里看的那一页接着读、标签右键菜单（约 20 秒）。
 - `python3 dev/test_reading.py`：阅读时长记进 Zotero（最后阅读时间、「ReadIN 时长」一列、Ethereal Style；Ethereal Style 用一个照它写法做的替身，约 20 秒）。
