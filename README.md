@@ -108,7 +108,7 @@ Then open a paper either way: right-click it in your library and choose "Open in
 
 **Contact**: Phoenix@anqalabs.org, or "Feedback" at the bottom left of ReadIN.
 
-**Privacy**: the plugin makes no internet requests. It answers only ReadIN's own pages on your computer. Open source (AGPL-3.0), no obfuscation, no tracking. It keeps one random number (since 0.18.1, made up on first use, unrelated to your computer, library or identity), used only when you start ReadIN's free trial, to tell whether this Zotero has already had one.
+**Privacy**: the plugin itself goes online for one thing only, its own updates: each time Zotero starts, and when you click "Update now" in ReadIN, it asks readin.cc whether there is a newer version and installs it if there is. Nothing about your papers or notes is sent. It can also ask Zotero to download a file: when you ask ReadIN for a paper whose PDF isn't on this computer yet, or when you add a paper to Zotero from ReadIN and Zotero looks for an available PDF. Zotero does those downloads itself, with your own Zotero settings. The plugin answers only ReadIN's own pages on your computer. Open source (AGPL-3.0), no obfuscation, no tracking. It keeps one random number (since 0.18.1, made up on first use, unrelated to your computer, library or identity), used only when you start ReadIN's free trial, to tell whether this Zotero has already had one.
 
 > This plugin is not affiliated with or endorsed by Zotero. Zotero is a registered trademark of the Corporation for Digital Scholarship.
 
